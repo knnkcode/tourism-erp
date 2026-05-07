@@ -1,0 +1,254 @@
+import React, { useState, useEffect } from 'react';
+import api from '../services/api';
+import { theme } from '../theme';
+import Button from '../components/ui/Button';
+import Input from '../components/ui/Input';
+import Modal from '../components/ui/Modal';
+import Table, { Column } from '../components/ui/Table';
+import Card from '../components/ui/Card';
+import StatusBadge from '../components/ui/StatusBadge';
+import { ConfirmModal, AlertModal } from '../components/ui/ConfirmModal';
+
+function formatDateTR(dateStr: string): string {
+  if (!dateStr) return '-';
+  if (dateStr.includes('.')) return dateStr;
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return dateStr;
+  return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
+}
+
+function formatTRY(value: number): string {
+  if (!value && value !== 0) return '0';
+  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function InternationalToursPage() {
+  const [tours, setTours] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editingTour, setEditingTour] = useState<any>(null);
+  const [confirmAction, setConfirmAction] = useState<{ show: boolean; title: string; message: string; onConfirm: () => void }>({ show: false, title: '', message: '', onConfirm: () => {} });
+  const [alert, setAlert] = useState<{ show: boolean; title: string; message: string }>({ show: false, title: '', message: '' });
+  const [form, setForm] = useState({
+    tourName: '', customerName: '', startDate: '', endDate: '',
+    salePrice: '', supplyCost: '', commissionFixed: '', status: 'BEKLEMEDE'
+  });
+
+  const loadData = () => {
+    api.get('/international-tours')
+      .then(res => {
+        setTours(Array.isArray(res.data) ? res.data : res.data?.data || []);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  };
+
+  useEffect(() => { loadData(); }, []);
+
+  const handleSubmit = () => {
+    if (!form.tourName || !form.customerName || !form.startDate) {
+      setAlert({ show: true, title: 'Uyarı', message: 'Lütfen zorunlu alanları doldurun!' });
+      return;
+    }
+    const method = editingTour ? 'put' : 'post';
+    const url = editingTour ? `/international-tours/${editingTour.id}` : '/international-tours';
+    
+    api[method](url, {
+      ...form,
+      tourName: form.tourName.toUpperCase(),
+      customerName: form.customerName.toUpperCase(),
+      salePrice: Number(form.salePrice.replace(/\D/g, '')) || 0,
+      supplyCost: Number(form.supplyCost.replace(/\D/g, '')) || 0,
+      commissionFixed: Number(form.commissionFixed.replace(/\D/g, '')) || 0,
+    }).then(() => {
+      setShowForm(false);
+      setEditingTour(null);
+      setForm({
+        tourName: '', customerName: '', startDate: '', endDate: '',
+        salePrice: '', supplyCost: '', commissionFixed: '', status: 'BEKLEMEDE'
+      });
+      loadData();
+    });
+  };
+
+  const handleEdit = (tour: any) => {
+    setEditingTour(tour);
+    setForm({
+      tourName: tour.tourName,
+      customerName: tour.customerName,
+      startDate: tour.startDate ? tour.startDate.split('T')[0] : '',
+      endDate: tour.endDate ? tour.endDate.split('T')[0] : '',
+      salePrice: formatTRY(tour.salePrice || 0),
+      supplyCost: formatTRY(tour.supplyCost || 0),
+      commissionFixed: formatTRY(tour.commissionFixed || 0),
+      status: tour.status
+    });
+    setShowForm(true);
+  };
+
+  const handleDelete = (id: number) => {
+    setConfirmAction({ show: true, title: 'Sil', message: 'Bu turu silmek istediğinizden emin misiniz?', onConfirm: () => {
+      setConfirmAction(a => ({ ...a, show: false }));
+      api.delete(`/international-tours/${id}`).then(() => loadData());
+    }});
+  };
+
+  const columns: Column<any>[] = [
+    {
+      key: 'index', title: '#', width: '60px',
+      render: (_: any, idx: number) => (
+        <span style={{
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: '32px', height: '32px', borderRadius: theme.borderRadius.sm,
+          background: theme.colors.surface, fontSize: theme.typography.xs, fontWeight: 600, color: theme.colors.textLight
+        }}>{idx + 1}</span>
+      )
+    },
+    {
+      key: 'tour', title: 'Tur / Müşteri',
+      render: (t: any) => (
+        <div>
+          <div style={{ fontWeight: 600, color: theme.colors.textPrimary }}>{t.tourName}</div>
+          <div style={{ fontSize: theme.typography.xs, color: theme.colors.textLight, marginTop: '2px' }}>{t.customerName}</div>
+        </div>
+      )
+    },
+    {
+      key: 'dates', title: 'Tarih',
+      render: (t: any) => (
+        <span style={{ fontSize: theme.typography.small, color: theme.colors.textSecondary }}>
+          {formatDateTR(t?.startDate)} - {formatDateTR(t?.endDate)}
+        </span>
+      )
+    },
+    {
+      key: 'revenue', title: 'Satış',
+      render: (t: any) => <span style={{ fontWeight: 600, color: theme.colors.success }}>₺{formatTRY(Number(t?.salePrice || 0))}</span>
+    },
+    {
+      key: 'cost', title: 'Maliyet',
+      render: (t: any) => <span style={{ fontWeight: 600, color: theme.colors.danger }}>₺{formatTRY(Number(t?.supplyCost || 0))}</span>
+    },
+    {
+      key: 'commission', title: 'Komisyon',
+      render: (t: any) => <span style={{ fontWeight: 600, color: theme.colors.warning }}>₺{formatTRY(Number(t?.commissionFixed || 0))}</span>
+    },
+    {
+      key: 'profit', title: 'Kar',
+      render: (t: any) => {
+        const profit = (Number(t?.salePrice || 0) - Number(t?.supplyCost || 0) - Number(t?.commissionFixed || 0));
+        return <span style={{ fontWeight: 700, color: profit >= 0 ? theme.colors.success : theme.colors.danger }}>₺{formatTRY(profit)}</span>;
+      }
+    },
+    {
+      key: 'status', title: 'Durum',
+      render: (t: any) => (
+        <StatusBadge
+          status={t?.status === 'ONAYLI' ? 'success' : t?.status === 'BEKLEMEDE' ? 'warning' : 'danger'}
+          text={t?.status || '-'}
+          size="sm"
+        />
+      )
+    },
+    {
+      key: 'actions', title: 'İşlemler', width: '140px',
+      render: (t: any) => (
+        <div style={{ display: 'flex', gap: theme.spacing.sm }}>
+          <Button variant="ghost" size="sm" onClick={() => handleEdit(t)}>✏️</Button>
+          <Button variant="ghost" size="sm" onClick={() => handleDelete(t.id)}>🗑️</Button>
+        </div>
+      )
+    },
+  ];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.lg, animation: 'fadeIn 0.3s ease' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: theme.typography.h2, fontWeight: 700, color: theme.colors.textPrimary }}>
+            ✈️ Yurt Dışı Tur
+          </h1>
+          <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.small, color: theme.colors.textLight }}>
+            Yurt dışı tur rezervasyonlarını yönetin
+          </p>
+        </div>
+        <Button variant="primary" onClick={() => { setEditingTour(null); setShowForm(true); }}>
+          ➕ Yeni Tur
+        </Button>
+      </div>
+
+      <Card padding="sm" noPadding>
+        <Table columns={columns} data={tours} loading={loading} emptyText="Tur bulunmuyor" />
+      </Card>
+
+      <Modal
+        isOpen={showForm}
+        onClose={() => { setShowForm(false); setEditingTour(null); }}
+        title={editingTour ? 'Tur Düzenle' : 'Yeni Tur'}
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => { setShowForm(false); setEditingTour(null); }}>İptal</Button>
+            <Button variant="primary" onClick={handleSubmit}>{editingTour ? 'Güncelle' : 'Kaydet'}</Button>
+          </>
+        }
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: theme.spacing.md }}>
+          <Input
+            label="Tur Adı *"
+            value={form.tourName}
+            onChange={(e) => setForm({...form, tourName: e.target.value})}
+          />
+          <Input
+            label="Müşteri Adı *"
+            value={form.customerName}
+            onChange={(e) => setForm({...form, customerName: e.target.value})}
+          />
+          <Input
+            label="Başlangıç Tarihi *"
+            type="date"
+            value={form.startDate}
+            onChange={(e) => setForm({...form, startDate: e.target.value})}
+          />
+          <Input
+            label="Bitiş Tarihi"
+            type="date"
+            value={form.endDate}
+            onChange={(e) => setForm({...form, endDate: e.target.value})}
+          />
+          <Input
+            label="Satış Fiyatı"
+            value={form.salePrice}
+            onChange={(e) => setForm({...form, salePrice: e.target.value})}
+          />
+          <Input
+            label="Maliyet"
+            value={form.supplyCost}
+            onChange={(e) => setForm({...form, supplyCost: e.target.value})}
+          />
+          <Input
+            label="Komisyon"
+            value={form.commissionFixed}
+            onChange={(e) => setForm({...form, commissionFixed: e.target.value})}
+          />
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        isOpen={confirmAction.show}
+        title={confirmAction.title}
+        message={confirmAction.message}
+        onConfirm={confirmAction.onConfirm}
+        onCancel={() => setConfirmAction(a => ({ ...a, show: false }))}
+      />
+      <AlertModal
+        isOpen={alert.show}
+        title={alert.title}
+        message={alert.message}
+        onClose={() => setAlert(a => ({ ...a, show: false }))}
+      />
+    </div>
+  );
+}
+
+export default InternationalToursPage;
