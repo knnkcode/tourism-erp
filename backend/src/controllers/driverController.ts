@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { mockDrivers, mockVehicles, saveDrivers } from '../data/mockData';
 import type { Driver } from '../types';
+import { logActivity } from '../data/activityLog';
 
 export const getAllDrivers = (req: Request, res: Response): void => {
   try {
@@ -158,8 +159,8 @@ export const getDriverStatistics = (req: Request, res: Response): void => {
 
 export const addDriver = (req: Request, res: Response): void => {
   try {
-    const { name, phone, photo } = req.body;
-    
+    const { name, phone, photo, forceDuplicate } = req.body;
+
     if (!name || !phone) {
       res.status(400).json({
         success: false,
@@ -167,9 +168,39 @@ export const addDriver = (req: Request, res: Response): void => {
       });
       return;
     }
-    
+
+    const nameExists = mockDrivers.some((d: Driver) => d.name.toUpperCase() === name.toUpperCase());
+    const phoneExists = mockDrivers.some((d: Driver) => d.phone === phone);
+
+    if (nameExists && phoneExists) {
+      res.status(409).json({
+        success: false,
+        message: 'Bu isim ve telefon numarası ile kayıtlı şoför zaten mevcut!',
+        code: 'NAME_AND_PHONE_DUPLICATE'
+      });
+      return;
+    }
+
+    if (nameExists && !forceDuplicate) {
+      res.status(409).json({
+        success: false,
+        message: 'Bu isimde şoför zaten kayıtlı. Telefon numarası farklı, yine de kaydetmek istiyor musunuz?',
+        code: 'NAME_DUPLICATE'
+      });
+      return;
+    }
+
+    if (phoneExists && !forceDuplicate) {
+      res.status(409).json({
+        success: false,
+        message: 'Bu telefon numarası başka bir şoföre kayıtlı. Yine de kaydetmek istiyor musunuz?',
+        code: 'PHONE_DUPLICATE'
+      });
+      return;
+    }
+
     const maxId = mockDrivers.length > 0 ? Math.max(...mockDrivers.map((d: Driver) => d.id)) : 0;
-    
+
     const newDriver: Driver = {
       id: maxId + 1,
       name: name || '',
@@ -182,10 +213,11 @@ export const addDriver = (req: Request, res: Response): void => {
       bonus: 0,
       status: 'aktif'
     };
-    
+
     mockDrivers.push(newDriver);
     saveDrivers();
     console.log('Driver added:', newDriver);
+    logActivity(req, 'create', 'driver', newDriver.id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${newDriver.name} isimli şoför eklendi`, { created: { name: newDriver.name, phone: newDriver.phone } });
     res.json({ success: true, data: newDriver });
   } catch (error) {
     res.status(500).json({
@@ -209,6 +241,7 @@ export const updateDriver = (req: Request, res: Response): void => {
       return;
     }
     
+    const oldState = { name: mockDrivers[index].name, phone: mockDrivers[index].phone, photo: mockDrivers[index].photo };
     const updatedDriver = { 
       ...mockDrivers[index],
       name: req.body.name || mockDrivers[index].name,
@@ -218,6 +251,11 @@ export const updateDriver = (req: Request, res: Response): void => {
     
     mockDrivers[index] = updatedDriver;
     saveDrivers();
+    const changes: Record<string, { from: any; to: any }> = {};
+    if (updatedDriver.name !== oldState.name) changes.name = { from: oldState.name, to: updatedDriver.name };
+    if (updatedDriver.phone !== oldState.phone) changes.phone = { from: oldState.phone, to: updatedDriver.phone };
+    if (updatedDriver.photo !== oldState.photo) changes.photo = { from: oldState.photo, to: updatedDriver.photo };
+    logActivity(req, 'update', 'driver', id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${updatedDriver.name} isimli şoför güncellendi`, { changes });
     res.json({ success: true, data: updatedDriver });
   } catch (error) {
     res.status(500).json({
@@ -252,8 +290,10 @@ export const deleteDriver = (req: Request, res: Response): void => {
     });
     console.log(`Şoför ${id} silindi, ${updatedCount} araç güncellendi`);
     
+    const deletedDriver = mockDrivers[index];
     mockDrivers.splice(index, 1);
     saveDrivers();
+    logActivity(req, 'delete', 'driver', id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${deletedDriver.name} isimli şoför silindi`, { deleted: { name: deletedDriver.name, phone: deletedDriver.phone } });
     res.json({ success: true, message: 'Şoför silindi', vehicles: mockVehicles });
   } catch (error) {
     res.status(500).json({

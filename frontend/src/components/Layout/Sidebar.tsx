@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { theme } from '../../theme';
 
 interface NavItem {
@@ -7,6 +8,7 @@ interface NavItem {
   label: string;
   icon: React.ReactNode;
   hasSubmenu?: boolean;
+  roles?: string[];
 }
 
 interface SidebarProps {
@@ -15,22 +17,28 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
   const location = useLocation();
+  const { user, logout, hasRole } = useAuth();
   const [vehiclesExpanded, setVehiclesExpanded] = useState(false);
   const [rentalsExpanded, setRentalsExpanded] = useState(false);
 
   const navItems: NavItem[] = [
-    { path: '/', label: 'Dashboard', icon: <i className="fas fa-chart-bar" /> },
-    { path: '/vehicles', label: 'Vip Turlar', hasSubmenu: true, icon: <i className="fas fa-shuttle-van" /> },
-    { path: '/guests', label: 'Müşteri Rehberi', icon: <i className="fas fa-address-book" /> },
-    { path: '/drivers', label: 'Şoförler', icon: <i className="fas fa-user-tie" /> },
-    { path: '/rentals', label: 'Rent A Car', hasSubmenu: true, icon: <i className="fas fa-key" /> },
-    { path: '/hotel', label: 'Otel Rezervasyonu', icon: <i className="fas fa-hotel" /> },
-    { path: '/tour', label: 'Yurtdışı Tur', icon: <i className="fas fa-globe" /> },
-    { path: '/reports', label: 'Raporlar', icon: <i className="fas fa-chart-line" /> },
+    { path: '/', label: 'Dashboard', icon: <i className="fas fa-chart-bar" />, roles: ['SUPER_ADMIN', 'OPERATOR'] },
+    { path: '/vehicles', label: 'Araçlar', icon: <i className="fas fa-truck" />, roles: ['SUPER_ADMIN', 'OPERATOR'] },
+    { path: '/tours', label: 'Vip Turlar', hasSubmenu: true, icon: <i className="fas fa-shuttle-van" />, roles: ['SUPER_ADMIN', 'OPERATOR'] },
+    { path: '/guests', label: 'Müşteri Rehberi', icon: <i className="fas fa-address-book" />, roles: ['SUPER_ADMIN', 'OPERATOR'] },
+    { path: '/drivers', label: 'Şoförler', icon: <i className="fas fa-user-tie" />, roles: ['SUPER_ADMIN', 'OPERATOR'] },
+    { path: '/rentals', label: 'Rent A Car', hasSubmenu: true, icon: <i className="fas fa-key" />, roles: ['SUPER_ADMIN', 'OPERATOR'] },
+    { path: '/hotel', label: 'Otel Rezervasyonu', icon: <i className="fas fa-hotel" />, roles: ['SUPER_ADMIN', 'OPERATOR'] },
+    { path: '/tour', label: 'Yurtdışı Tur', icon: <i className="fas fa-globe" />, roles: ['SUPER_ADMIN', 'OPERATOR'] },
+    { path: '/users', label: 'Kullanıcılar', icon: <i className="fas fa-users-cog" />, roles: ['SUPER_ADMIN'] },
+    { path: '/permissions', label: 'Yetki Matrisi', icon: <i className="fas fa-shield-alt" />, roles: ['SUPER_ADMIN'] },
+    { path: '/activity-logs', label: 'Aktivite Logları', icon: <i className="fas fa-history" />, roles: ['SUPER_ADMIN'] },
+    { path: '/reports', label: 'Raporlar', icon: <i className="fas fa-chart-line" />, roles: ['SUPER_ADMIN'] },
   ];
 
+  const visibleItems = navItems.filter(item => !item.roles || hasRole(...item.roles as any));
+
   const vehicleSubItems = [
-    { path: '/vehicles', label: 'Araç Listesi' },
     { path: '/active-tours', label: 'Aktif Turlar' },
     { path: '/tour-programs', label: 'Tur Programları' },
   ];
@@ -40,7 +48,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
     { path: '/rentals/active', label: 'Aktif Kiralamalar' },
   ];
 
-  const isVehicleActive = location.pathname === '/vehicles' || location.pathname === '/active-tours' || location.pathname === '/tour-programs';
+  const isVehicleActive = location.pathname === '/active-tours' || location.pathname === '/tour-programs';
   const isRentalsActive = location.pathname === '/rentals' || location.pathname.startsWith('/rentals/active');
 
   return (
@@ -124,15 +132,15 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
         flexDirection: 'column',
         gap: theme.spacing.xs,
       }}>
-        {navItems.map((item) => {
+        {visibleItems.map((item) => {
           if (item.hasSubmenu) {
-            const isExpanded = item.path === '/vehicles' ? vehiclesExpanded : rentalsExpanded;
+            const isExpanded = item.path === '/tours' ? vehiclesExpanded : rentalsExpanded;
             const toggleExpand = () => {
-              if (item.path === '/vehicles') setVehiclesExpanded(!vehiclesExpanded);
+              if (item.path === '/tours') setVehiclesExpanded(!vehiclesExpanded);
               else if (item.path === '/rentals') setRentalsExpanded(!rentalsExpanded);
             };
-            const isActive = item.path === '/vehicles' ? isVehicleActive : isRentalsActive;
-            const subItems = item.path === '/vehicles' ? vehicleSubItems : rentalSubItems;
+            const isActive = item.path === '/tours' ? isVehicleActive : isRentalsActive;
+            const subItems = item.path === '/tours' ? vehicleSubItems : rentalSubItems;
 
             return (
               <div key={item.path}>
@@ -265,40 +273,38 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
           backgroundColor: `${theme.colors.sidebarHeaderBg}80`,
           borderRadius: theme.borderRadius.md,
           display: 'flex',
-          alignItems: 'center',
+          flexDirection: 'column',
           gap: theme.spacing.sm,
         }}>
-          <div style={{
-            width: '36px',
-            height: '36px',
-            borderRadius: theme.borderRadius.sm,
-            backgroundColor: theme.colors.primary,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '16px',
-            fontWeight: 700,
-            color: theme.colors.white,
-          }}>
-            T
-          </div>
-          <div>
-            <p style={{
-              margin: 0,
-              fontSize: theme.typography.small,
-              fontWeight: 600,
-              color: theme.colors.white,
+          <div style={{ display: 'flex', alignItems: 'center', gap: theme.spacing.sm }}>
+            <div style={{
+              width: '36px', height: '36px', borderRadius: theme.borderRadius.sm,
+              backgroundColor: theme.colors.primary, display: 'flex', alignItems: 'center',
+              justifyContent: 'center', fontSize: '16px', fontWeight: 700, color: theme.colors.white,
             }}>
-              Turizm ERP
-            </p>
-            <p style={{
-              margin: 0,
-              fontSize: theme.typography.xs,
-              color: theme.colors.textMuted,
-            }}>
-              v1.0.0
-            </p>
+              {user?.name?.charAt(0) || 'T'}
+            </div>
+            <div style={{ flex: 1, overflow: 'hidden' }}>
+              <p style={{ margin: 0, fontSize: theme.typography.small, fontWeight: 600, color: theme.colors.white, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user?.name || 'Turizm ERP'}
+              </p>
+              <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textMuted }}>
+                {user?.role || 'v1.0.0'}
+              </p>
+            </div>
           </div>
+          <button
+            onClick={logout}
+            style={{
+              width: '100%', padding: `${theme.spacing.xs} ${theme.spacing.sm}`,
+              fontSize: theme.typography.xs, color: theme.colors.textLight,
+              background: `${theme.colors.danger}20`, border: `1px solid ${theme.colors.danger}40`,
+              borderRadius: theme.borderRadius.sm, cursor: 'pointer',
+              fontFamily: theme.typography.fontFamily, textAlign: 'center',
+            }}
+          >
+            Çıkış Yap
+          </button>
         </div>
       </div>
     </div>

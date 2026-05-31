@@ -1,105 +1,29 @@
-import React from 'react'
-import { colors, spacing, borderRadius, typography, shadows } from '../../theme'
+import React from 'react';
+import { theme } from '../../theme';
 
 interface StatCardProps {
-  title: string
-  value: string | number
-  icon?: React.ReactNode
-  trend?: {
-    value: number
-    isPositive: boolean
-  }
-  color?: string
-  onClick?: () => void
+  title: string; value: string | number; color?: 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'textPrimary' | 'textLight';
+  icon?: React.ReactNode; size?: 'sm' | 'md'; onClick?: () => void;
 }
 
-export const StatCard: React.FC<StatCardProps> = ({
-  title,
-  value,
-  icon,
-  trend,
-  color = colors.primary,
-  onClick,
-}) => {
-  const cardStyle: React.CSSProperties = {
-    background: colors.cardBackground,
-    borderRadius: borderRadius.lg,
-    padding: spacing.lg,
-    boxShadow: shadows.sm,
-    border: `1px solid ${colors.border}`,
-    display: 'flex',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    transition: 'all 0.2s ease',
-    cursor: onClick ? 'pointer' : 'default',
-  }
+const colorMap: Record<string, string> = {
+  primary: theme.colors.primary, success: theme.colors.success, warning: theme.colors.warning,
+  danger: theme.colors.danger, info: theme.colors.info, textPrimary: theme.colors.textPrimary, textLight: theme.colors.textLight,
+};
 
-  const leftStyle: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: spacing.xs,
-  }
-
-  const titleStyle: React.CSSProperties = {
-    fontSize: typography.small,
-    color: colors.textLight,
-    fontFamily: typography.fontFamily,
-    fontWeight: 500,
-  }
-
-  const valueStyle: React.CSSProperties = {
-    fontSize: '28px',
-    fontWeight: 700,
-    color: colors.textPrimary,
-    fontFamily: typography.fontFamily,
-    lineHeight: 1.2,
-  }
-
-  const iconWrapperStyle: React.CSSProperties = {
-    width: '48px',
-    height: '48px',
-    borderRadius: borderRadius.md,
-    background: `${color}15`,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: color,
-    fontSize: '24px',
-  }
-
-  const trendStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: spacing.xs,
-    fontSize: typography.xs,
-    fontFamily: typography.fontFamily,
-  }
-
+export const StatCard: React.FC<StatCardProps> = ({ title, value, color = 'primary', icon, size = 'md', onClick }) => {
+  const valColor = colorMap[color] || theme.colors.primary;
   return (
-    <div
-      style={cardStyle}
-      onClick={onClick}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.boxShadow = shadows.md
-        e.currentTarget.style.transform = 'translateY(-2px)'
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.boxShadow = shadows.sm
-        e.currentTarget.style.transform = 'none'
-      }}
-    >
-      <div style={leftStyle}>
-        <span style={titleStyle}>{title}</span>
-        <span style={valueStyle}>{value}</span>
-        {trend && (
-          <span style={{ ...trendStyle, color: trend.isPositive ? colors.success : colors.danger }}>
-            {trend.isPositive ? '↑' : '↓'} {Math.abs(trend.value)}%
-          </span>
-        )}
+    <div style={{ backgroundColor: theme.colors.cardBackground, borderRadius: theme.borderRadius.lg, border: `1px solid ${theme.colors.border}`, padding: size === 'sm' ? theme.spacing.md : `${theme.spacing.lg} ${theme.spacing.lg}`, minWidth: 0, cursor: onClick ? 'pointer' : undefined, transition: onClick ? 'box-shadow 0.2s ease' : undefined }} onClick={onClick}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: theme.spacing.sm }}>
+        <div>
+          <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{title}</p>
+          <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: size === 'sm' ? theme.typography.h3 : theme.typography.h2, fontWeight: 700, color: valColor }}>{value}</p>
+        </div>
+        {icon && <span style={{ fontSize: '24px', opacity: 0.7, lineHeight: 1 }}>{icon}</span>}
       </div>
-      {icon && <div style={iconWrapperStyle}>{icon}</div>}
     </div>
-  )
-}
+  );
+};
 
-export default StatCard
+export default StatCard;

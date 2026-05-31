@@ -7,7 +7,9 @@ import Modal from '../components/ui/Modal';
 import Table, { Column } from '../components/ui/Table';
 import Card from '../components/ui/Card';
 import StatusBadge from '../components/ui/StatusBadge';
-import { ConfirmModal, AlertModal } from '../components/ui/ConfirmModal';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { toast } from 'sonner';
+import { countries } from '../constants/countries';
 
 function formatTRY(value: number): string {
   if (!value && value !== 0) return '0';
@@ -37,11 +39,12 @@ function addDays(dateStr: string, days: number): string {
 }
 
 function getPassengerCount(t: any): number {
-  let count = 1;
-  if (t.companionIds && Array.isArray(t.companionIds)) {
-    count += t.companionIds.length;
-  }
-  return count;
+  return 1;
+}
+
+function datesOverlap(startA: string, endA: string, startB: string, endB: string): boolean {
+  if (!startA || !endA || !startB || !endB) return false;
+  return startA <= endB && endA >= startB;
 }
 
 function ActiveToursPage() {
@@ -50,24 +53,30 @@ function ActiveToursPage() {
   const [drivers, setDrivers] = useState<any[]>([]);
   const [tourPrograms, setTourPrograms] = useState<any[]>([]);
   const [guests, setGuests] = useState<any[]>([]);
-  const [allCompanions, setAllCompanions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     tourName: '', customerName: '', selectedGuestId: '', startDate: '', endDate: '',
     vehicleId: '', driverId: '', salePrice: '', cost: '', status: 'AKTİF',
-    tourProgramId: '', companionIds: [] as number[]
+    tourProgramId: ''
   });
+  const [companionParticipants, setCompanionParticipants] = useState<{ key: number; customerId: number | null }[]>([]);
   const [manifestTour, setManifestTour] = useState<any>(null);
-  const [manifestData, setManifestData] = useState<any>({ guest: null, companions: [] });
-  const [toast, setToast] = useState<{ show: boolean; message: string }>({ show: false, message: '' });
+  const [manifestParticipants, setManifestParticipants] = useState<any[]>([]);
   const [confirmAction, setConfirmAction] = useState<{ show: boolean; title: string; message: string; onConfirm: () => void }>({ show: false, title: '', message: '', onConfirm: () => {} });
-  const [alert, setAlert] = useState<{ show: boolean; title: string; message: string }>({ show: false, title: '', message: '' });
+  const [phoneDuplicateConfirm, setPhoneDuplicateConfirm] = useState<{
+    show: boolean; guestName: string; guestPhone: string; onConfirm: () => void;
+  }>({ show: false, guestName: '', guestPhone: '', onConfirm: () => {} });
+  const [showGuestForm, setShowGuestForm] = useState(false);
+  const [guestFormMode, setGuestFormMode] = useState<'main' | 'companion'>('main');
+  const [guestForm, setGuestForm] = useState({
+    name: '', phone: '', email: '', passportNo: '', country: '', notes: ''
+  });
 
   const loadData = () => {
     Promise.all([
       api.get('/tours'),
-      api.get('/vehicles'),
+      api.get('/vehicles?type=vip'),
       api.get('/drivers'),
       api.get('/tour-programs'),
       api.get('/guests')
@@ -79,30 +88,25 @@ function ActiveToursPage() {
       const guestData = Array.isArray(guestsRes.data) ? guestsRes.data : guestsRes.data?.data || [];
       setGuests(guestData);
       setLoading(false);
-      guestData.forEach((g: any) => {
-        api.get(`/guests/${g.id}/companions`).then(res => {
-          setAllCompanions(prev => [...prev, ...(Array.isArray(res.data) ? res.data : res.data?.data || [])]);
-        });
-      });
     }).catch(() => setLoading(false));
   };
 
   useEffect(() => { loadData(); }, []);
 
   const handleGuestSelect = (guestId: string) => {
-    setForm(f => ({ ...f, selectedGuestId: guestId }));
-    if (!guestId) return;
+    if (!guestId) {
+      setForm(f => ({ ...f, selectedGuestId: '', customerName: '' }));
+      setCompanionParticipants([]);
+      return;
+    }
     const guest = guests.find((g: any) => g.id === Number(guestId));
     if (!guest) return;
-    api.get(`/guests/${guest.id}/companions`).then(res => {
-      const comps = Array.isArray(res.data) ? res.data : res.data?.data || [];
-      setForm(f => ({
-        ...f,
-        selectedGuestId: guestId,
-        customerName: guest.name,
-        companionIds: comps.map((c: any) => c.id)
-      }));
-    });
+    setForm(f => ({
+      ...f,
+      selectedGuestId: guestId,
+      customerName: guest.name,
+    }));
+    setCompanionParticipants([]);
   };
 
   const handleTourProgramChange = (programId: string) => {
@@ -131,13 +135,51 @@ function ActiveToursPage() {
     }
   };
 
+  const addCompanionRow = () => {
+    const newKey = Date.now() + Math.random();
+    setCompanionParticipants(prev => [...prev, { key: newKey, customerId: null }]);
+  };
+
+  const updateCompanionRow = (key: number, customerId: number | null) => {
+    setCompanionParticipants(prev =>
+      prev.map(p => p.key === key ? { ...p, customerId } : p)
+    );
+  };
+
+  const removeCompanionRow = (key: number) => {
+    setCompanionParticipants(prev => prev.filter(p => p.key !== key));
+  };
+
+  const usedCompanionIds = (): number[] => {
+    const ids: number[] = [];
+    if (form.selectedGuestId) ids.push(Number(form.selectedGuestId));
+    companionParticipants.forEach(p => {
+      if (p.customerId) ids.push(p.customerId);
+    });
+    return ids;
+  };
+
+  const resetFormState = () => {
+    setForm({
+      tourName: '', customerName: '', selectedGuestId: '', startDate: '', endDate: '',
+      vehicleId: '', driverId: '', salePrice: '', cost: '', status: 'AKTİF',
+      tourProgramId: ''
+    });
+    setCompanionParticipants([]);
+  };
+
   const handleSubmit = () => {
+    if (!form.tourProgramId) {
+      toast.warning('Lütfen bir tur programı seçin!');
+      return;
+    }
     if (!form.selectedGuestId || !form.vehicleId || !form.driverId || !form.salePrice) {
-      setAlert({ show: true, title: 'Uyarı', message: 'Lütfen müşteri, araç, şoför ve satış fiyatını doldurun!' });
+      toast.warning('Lütfen müşteri, araç, şoför ve satış fiyatını doldurun!');
       return;
     }
     const vehicle = vehicles.find(v => v.id === Number(form.vehicleId));
     const driver = drivers.find(d => d.id === Number(form.driverId));
+    const allParticipantIds = [Number(form.selectedGuestId), ...companionParticipants.filter(p => p.customerId).map(p => p.customerId as number)];
     api.post('/tours', {
       tourName: form.tourName.toUpperCase() || `${form.customerName.toUpperCase()} TURU`,
       customerName: form.customerName.toUpperCase(),
@@ -150,20 +192,131 @@ function ActiveToursPage() {
       salePrice: Number(form.salePrice.replace(/\D/g, '')) || 0,
       cost: Number(form.cost.replace(/\D/g, '')) || 0,
       status: form.status,
-      tourProgramId: form.tourProgramId ? Number(form.tourProgramId) : undefined,
+      tourProgramId: Number(form.tourProgramId),
       guestId: Number(form.selectedGuestId),
-      companionIds: form.companionIds.length > 0 ? form.companionIds : undefined
+      participantIds: allParticipantIds
     }).then(() => {
       setShowForm(false);
-      setForm({
-        tourName: '', customerName: '', selectedGuestId: '', startDate: '', endDate: '',
-        vehicleId: '', driverId: '', salePrice: '', cost: '', status: 'AKTİF',
-        tourProgramId: '', companionIds: []
-      });
+      resetFormState();
       loadData();
-      setToast({ show: true, message: 'Tur başarıyla eklendi' });
-      setTimeout(() => setToast({ show: false, message: '' }), 3000);
-    }).catch(err => setAlert({ show: true, title: 'Hata', message: 'Hata: ' + (err.response?.data?.message || err.message) }));
+      toast.success('Tur başarıyla eklendi');
+    }).catch(err => toast.error(err.response?.data?.message || err.message));
+  };
+
+  const hasTurkishChars = (v: string) => /[çÇğĞıİöÖşŞüÜ]/.test(v);
+
+  const submitGuest = (forcePhoneDuplicate = false) => {
+    const body: any = {
+      name: guestForm.name,
+      phone: guestForm.phone,
+      email: guestForm.email,
+      passportNo: guestForm.passportNo,
+      country: guestForm.country,
+      notes: guestForm.notes
+    };
+    if (forcePhoneDuplicate) body.forcePhoneDuplicate = true;
+    api.post('/guests', body).then((res) => {
+      const newGuest = res.data?.data || res.data;
+      setShowGuestForm(false);
+      setGuestForm({ name: '', phone: '', email: '', passportNo: '', country: '', notes: '' });
+      setForm(f => ({
+        ...f,
+        selectedGuestId: String(newGuest.id),
+        customerName: newGuest.name,
+      }));
+      setCompanionParticipants([]);
+      loadData();
+      toast.success('Müşteri eklendi ve tur için seçildi');
+    }).catch(err => toast.error(err.response?.data?.message || err.message));
+  };
+
+  const submitCompanionGuest = (forcePhoneDuplicate = false) => {
+    const body: any = {
+      name: guestForm.name,
+      phone: guestForm.phone,
+      email: guestForm.email,
+      passportNo: guestForm.passportNo,
+      country: guestForm.country,
+      notes: guestForm.notes
+    };
+    if (forcePhoneDuplicate) body.forcePhoneDuplicate = true;
+    api.post('/guests', body).then((res) => {
+      const newGuest = res.data?.data || res.data;
+      setShowGuestForm(false);
+      setGuestForm({ name: '', phone: '', email: '', passportNo: '', country: '', notes: '' });
+      const newKey = Date.now() + Math.random();
+      setCompanionParticipants(prev => [...prev, { key: newKey, customerId: newGuest.id }]);
+      loadData();
+      toast.success('Refakatçi eklendi ve tura eklendi');
+    }).catch(err => toast.error(err.response?.data?.message || err.message));
+  };
+
+  const handleGuestSubmit = () => {
+    if (!guestForm.name) {
+      toast.warning('Müşteri adı zorunludur!');
+      return;
+    }
+    if (hasTurkishChars(guestForm.email)) {
+      toast.warning('E-posta adresinde Türkçe karakter kullanmayınız! (ç,ğ,ı,İ,ö,ş,ü)');
+      return;
+    }
+    if (guestForm.phone) {
+      const duplicatePhone = guests.find(g => g.phone === guestForm.phone);
+      if (duplicatePhone) {
+        setPhoneDuplicateConfirm({
+          show: true,
+          guestName: duplicatePhone.name,
+          guestPhone: duplicatePhone.phone,
+          onConfirm: () => {
+            setPhoneDuplicateConfirm(c => ({ ...c, show: false }));
+            submitGuest(true);
+          }
+        });
+        return;
+      }
+    }
+    if (guestForm.passportNo) {
+      const duplicatePassport = guests.find(g => g.passportNo === guestForm.passportNo);
+      if (duplicatePassport) {
+        toast.warning('Bu TCKN/Pasaport numarası başka bir müşteriye kayıtlı!');
+        return;
+      }
+    }
+    submitGuest();
+  };
+
+  const handleCompanionGuestSubmit = () => {
+    if (!guestForm.name) {
+      toast.warning('Müşteri adı zorunludur!');
+      return;
+    }
+    if (hasTurkishChars(guestForm.email)) {
+      toast.warning('E-posta adresinde Türkçe karakter kullanmayınız! (ç,ğ,ı,İ,ö,ş,ü)');
+      return;
+    }
+    if (guestForm.phone) {
+      const duplicatePhone = guests.find(g => g.phone === guestForm.phone);
+      if (duplicatePhone) {
+        setPhoneDuplicateConfirm({
+          show: true,
+          guestName: duplicatePhone.name,
+          guestPhone: duplicatePhone.phone,
+          onConfirm: () => {
+            setPhoneDuplicateConfirm(c => ({ ...c, show: false }));
+            submitCompanionGuest(true);
+          }
+        });
+        return;
+      }
+    }
+    if (guestForm.passportNo) {
+      const duplicatePassport = guests.find(g => g.passportNo === guestForm.passportNo);
+      if (duplicatePassport) {
+        toast.warning('Bu TCKN/Pasaport numarası başka bir müşteriye kayıtlı!');
+        return;
+      }
+    }
+    submitCompanionGuest();
   };
 
   const completeTour = (id: number) => {
@@ -174,8 +327,7 @@ function ActiveToursPage() {
         api.put(`/tours/${id}`, { status: 'TAMAMLANDI' })
           .then(() => {
             loadData();
-            setToast({ show: true, message: 'Tur tamamlandı' });
-            setTimeout(() => setToast({ show: false, message: '' }), 3000);
+            toast.success('Tur tamamlandı');
           });
       }
     });
@@ -183,12 +335,40 @@ function ActiveToursPage() {
 
   const showManifest = (t: any) => {
     setManifestTour(t);
-    const guest = guests.find((g: any) => g.id === t.guestId);
-    const comps = t.companionIds && Array.isArray(t.companionIds)
-      ? allCompanions.filter((c: any) => t.companionIds.includes(c.id))
-      : [];
-    setManifestData({ guest, companions: comps });
+    api.get(`/tours/${t.id}/participants`).then(res => {
+      const participants = Array.isArray(res.data) ? res.data : res.data?.data || [];
+      setManifestParticipants(participants);
+    }).catch(() => setManifestParticipants([]));
   };
+
+  const getAvailableVehicles = () => {
+    const selectable = vehicles.filter(v =>
+      (v.status === 'MÜSAİT' || v.status === 'KİRALI') &&
+      (!v.activeMaintenanceStatuses || v.activeMaintenanceStatuses.length === 0)
+    );
+    if (!form.startDate || !form.endDate) {
+      return selectable.filter(v => v.status === 'MÜSAİT');
+    }
+    const busyIds = tours
+      .filter((t: any) => t.status === 'AKTİF')
+      .filter((t: any) => datesOverlap(t.startDate, t.endDate, form.startDate, form.endDate))
+      .map((t: any) => t.vehicleId);
+    return selectable.filter(v => v.status === 'MÜSAİT' && !busyIds.includes(v.id));
+  };
+
+  const getAvailableDrivers = () => {
+    if (!form.startDate || !form.endDate) {
+      return drivers;
+    }
+    const busyIds = tours
+      .filter((t: any) => t.status === 'AKTİF')
+      .filter((t: any) => datesOverlap(t.startDate, t.endDate, form.startDate, form.endDate))
+      .map((t: any) => t.driverId);
+    return drivers.filter((d: any) => !busyIds.includes(d.id));
+  };
+
+  const availableVehicles = getAvailableVehicles();
+  const availableDrivers = getAvailableDrivers();
 
   const columns: Column<any>[] = [
     {
@@ -281,6 +461,14 @@ function ActiveToursPage() {
     },
   ];
 
+  const selectStyle: React.CSSProperties = {
+    width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
+    border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
+    fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+    color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+    outline: 'none', boxSizing: 'border-box',
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.lg, animation: 'fadeIn 0.3s ease' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -309,12 +497,12 @@ function ActiveToursPage() {
       {/* Add Tour Modal */}
       <Modal
         isOpen={showForm}
-        onClose={() => setShowForm(false)}
+        onClose={() => { setShowForm(false); resetFormState(); }}
         title="Yeni Tur Ekle"
         size="lg"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setShowForm(false)}>İptal</Button>
+            <Button variant="ghost" onClick={() => { setShowForm(false); resetFormState(); }}>İptal</Button>
             <Button variant="primary" onClick={handleSubmit}>Kaydet</Button>
           </>
         }
@@ -323,17 +511,14 @@ function ActiveToursPage() {
           {/* Tur Programı Seçici */}
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-              Tur Programı Seç (Opsiyonel)
+              Tur Programı Seç <span style={{ color: theme.colors.danger }}>*</span>
             </label>
             <select
               value={form.tourProgramId}
               onChange={(e) => handleTourProgramChange(e.target.value)}
               style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
-                outline: 'none', boxSizing: 'border-box',
+                ...selectStyle,
+                borderColor: !form.tourProgramId && showForm ? theme.colors.border : theme.colors.border,
               }}
             >
               <option value="">— Seçiniz —</option>
@@ -353,24 +538,73 @@ function ActiveToursPage() {
             <select
               value={form.selectedGuestId}
               onChange={(e) => handleGuestSelect(e.target.value)}
-              style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
-                outline: 'none', boxSizing: 'border-box',
-              }}
+              style={selectStyle}
             >
               <option value="">— Müşteri Seçiniz —</option>
               {guests.map((g: any) => (
                 <option key={g.id} value={g.id}>{g.name} {g.phone ? `(${g.phone})` : ''}</option>
               ))}
             </select>
+            <div style={{ marginTop: theme.spacing.xs, textAlign: 'right' }}>
+              <span
+                onClick={() => { setGuestForm({ name: '', phone: '', email: '', passportNo: '', country: '', notes: '' }); setGuestFormMode('main'); setShowGuestForm(true); }}
+                style={{ color: theme.colors.primary, cursor: 'pointer', fontSize: theme.typography.small, fontWeight: 500 }}
+              >
+                + Müşteri Ekle
+              </span>
+            </div>
           </div>
 
-          {form.selectedGuestId && form.companionIds.length > 0 && (
-            <div style={{ gridColumn: '1 / -1', padding: theme.spacing.sm, background: `${theme.colors.info}10`, borderRadius: theme.borderRadius.md, fontSize: theme.typography.small, color: theme.colors.textPrimary }}>
-              👥 <strong>{form.customerName}</strong> + {form.companionIds.length} refakatçi otomatik eklendi.
+          {/* Participants / Refakatçiler */}
+          {form.selectedGuestId && (
+            <div style={{ gridColumn: '1 / -1', padding: theme.spacing.md, background: theme.colors.surface, borderRadius: theme.borderRadius.md, border: `1px solid ${theme.colors.border}` }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: theme.spacing.sm }}>
+                <label style={{ fontSize: theme.typography.small, fontWeight: 600, color: theme.colors.textSecondary }}>
+                  Katılımcılar / Refakatçiler
+                </label>
+                <Button variant="outline" size="sm" onClick={addCompanionRow}>
+                  ➕ Refakatçi Ekle
+                </Button>
+              </div>
+
+              {companionParticipants.length === 0 && (
+                <p style={{ margin: 0, fontSize: theme.typography.small, color: theme.colors.textLight, fontStyle: 'italic' }}>
+                  Refakatçi eklenmemiş. "Refakatçi Ekle" butonunu kullanarak bu tura refakatçi ekleyebilirsiniz.
+                </p>
+              )}
+
+              {companionParticipants.map((cp) => {
+                const availableGuests = guests.filter((g: any) => !usedCompanionIds().includes(g.id) || cp.customerId === g.id);
+                return (
+                  <div key={cp.key} style={{ display: 'flex', gap: theme.spacing.sm, alignItems: 'center', marginBottom: theme.spacing.sm }}>
+                    <div style={{ flex: 1 }}>
+                      <select
+                        value={cp.customerId !== null ? String(cp.customerId) : ''}
+                        onChange={(e) => updateCompanionRow(cp.key, e.target.value ? Number(e.target.value) : null)}
+                        style={selectStyle}
+                      >
+                        <option value="">— Refakatçi Seçiniz —</option>
+                        {availableGuests.map((g: any) => (
+                          <option key={g.id} value={g.id}>{g.name} {g.phone ? `(${g.phone})` : ''}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <span
+                      onClick={() => { setGuestForm({ name: '', phone: '', email: '', passportNo: '', country: '', notes: '' }); setGuestFormMode('companion'); setShowGuestForm(true); }}
+                      style={{ color: theme.colors.primary, cursor: 'pointer', fontSize: theme.typography.small, fontWeight: 500, whiteSpace: 'nowrap' }}
+                    >
+                      + Yeni Müşteri
+                    </span>
+                    <button
+                      onClick={() => removeCompanionRow(cp.key)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.colors.danger, fontSize: '18px', padding: '0 4px' }}
+                      title="Refakatçiyi kaldır"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -399,19 +633,18 @@ function ActiveToursPage() {
             <select
               value={form.vehicleId}
               onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}
-              style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
-                outline: 'none', boxSizing: 'border-box',
-              }}
+              style={selectStyle}
             >
               <option value="">Seçiniz</option>
-              {vehicles.filter(v => v.status === 'MÜSAİT').map(v => (
+              {availableVehicles.map(v => (
                 <option key={v.id} value={v.id}>{v.plate} - {v.brand} {v.model}</option>
               ))}
             </select>
+            {form.startDate && form.endDate && availableVehicles.length === 0 && (
+              <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.small, color: theme.colors.danger }}>
+                Seçilen tarihlerde müsait araç bulunmamaktadır.
+              </p>
+            )}
           </div>
           <div style={{ marginBottom: theme.spacing.md }}>
             <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
@@ -420,19 +653,18 @@ function ActiveToursPage() {
             <select
               value={form.driverId}
               onChange={(e) => setForm({ ...form, driverId: e.target.value })}
-              style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
-                outline: 'none', boxSizing: 'border-box',
-              }}
+              style={selectStyle}
             >
               <option value="">Seçiniz</option>
-              {drivers.map(d => (
+              {availableDrivers.map(d => (
                 <option key={d.id} value={d.id}>{d.name}</option>
               ))}
             </select>
+            {form.startDate && form.endDate && availableDrivers.length === 0 && (
+              <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.small, color: theme.colors.danger }}>
+                Seçilen tarihlerde müsait şoför bulunmamaktadır.
+              </p>
+            )}
           </div>
           <Input
             label="Satış Fiyatı (₺) *"
@@ -457,6 +689,59 @@ function ActiveToursPage() {
             💡 Haftalık tur programı seçildi. Bitiş tarihi, başlangıç tarihinden itibaren 7 gün sonrasına otomatik ayarlanır.
           </div>
         )}
+      </Modal>
+
+      {/* Quick Add Customer / Companion Modal */}
+      <Modal
+        isOpen={showGuestForm}
+        onClose={() => { setShowGuestForm(false); setGuestForm({ name: '', phone: '', email: '', passportNo: '', country: '', notes: '' }); }}
+        title={guestFormMode === 'companion' ? 'Yeni Refakatçi Ekle' : 'Yeni Müşteri Ekle'}
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => { setShowGuestForm(false); setGuestForm({ name: '', phone: '', email: '', passportNo: '', country: '', notes: '' }); }}>İptal</Button>
+            <Button variant="primary" onClick={guestFormMode === 'companion' ? handleCompanionGuestSubmit : handleGuestSubmit}>Kaydet</Button>
+          </>
+        }
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: theme.spacing.md }}>
+          <Input label="Ad Soyad *" value={guestForm.name} onChange={(e) => setGuestForm({ ...guestForm, name: e.target.value })} placeholder="Ad soyad girin" />
+          <Input label="Telefon" value={guestForm.phone} onChange={(e) => setGuestForm({ ...guestForm, phone: e.target.value.replace(/\D/g, '') })} placeholder="05XX XXX XX XX" />
+          <Input label="E-posta" value={guestForm.email} onChange={(e) => setGuestForm({ ...guestForm, email: e.target.value })} placeholder="ornek@email.com" />
+          <Input label="TC / Pasaport No" value={guestForm.passportNo} onChange={(e) => setGuestForm({ ...guestForm, passportNo: e.target.value })} placeholder="TCKN veya pasaport no" />
+          <div style={{ marginBottom: theme.spacing.md }}>
+            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
+              Ülke
+            </label>
+            <select
+              value={guestForm.country}
+              onChange={(e) => setGuestForm({ ...guestForm, country: e.target.value })}
+              style={selectStyle}
+            >
+              <option value="">Seçiniz</option>
+              {countries.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+        </div>
+        <div style={{ marginTop: theme.spacing.md }}>
+          <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
+            Özel Notlar / Hassasiyetler
+          </label>
+          <textarea
+            value={guestForm.notes}
+            onChange={(e) => setGuestForm({ ...guestForm, notes: e.target.value })}
+            placeholder="Gıda alerjileri, sağlık durumları, özel istekler..."
+            rows={4}
+            style={{
+              width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
+              border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
+              fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+              color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+              outline: 'none', boxSizing: 'border-box', resize: 'vertical',
+              lineHeight: 1.6
+            }}
+          />
+        </div>
       </Modal>
 
       {/* Tour Manifest Modal */}
@@ -490,7 +775,7 @@ function ActiveToursPage() {
             </div>
 
             {/* Özel Notlar / Hassasiyetler - CRITICAL */}
-            {manifestData.guest && manifestData.guest.notes && (
+            {guests.find((g: any) => g.id === manifestTour.guestId)?.notes && (
               <div style={{
                 padding: theme.spacing.md,
                 background: `${theme.colors.danger}08`,
@@ -501,57 +786,58 @@ function ActiveToursPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.sm }}>
                   <span style={{ fontSize: '20px' }}>⚠️</span>
                   <strong style={{ color: theme.colors.danger, fontSize: theme.typography.body }}>
-                    KRİTİK HASSASİYETLER - {manifestData.guest.name}
+                    KRİTİK HASSASİYETLER - {manifestTour.customerName}
                   </strong>
                 </div>
                 <p style={{ margin: 0, fontSize: theme.typography.body, color: theme.colors.textPrimary, whiteSpace: 'pre-wrap', lineHeight: 1.6, fontWeight: 500 }}>
-                  {manifestData.guest.notes}
+                  {guests.find((g: any) => g.id === manifestTour.guestId)?.notes}
                 </p>
               </div>
             )}
 
-            {/* Refakatçiler ve Notları */}
-            {manifestData.companions.length > 0 && (
+            {/* Katılımcılar */}
+            {manifestParticipants.length > 0 && (
               <div>
                 <h4 style={{ margin: `0 0 ${theme.spacing.sm}`, fontSize: theme.typography.body, color: theme.colors.textSecondary }}>
-                  👥 Refakatçiler ({manifestData.companions.length} kişi)
+                  👥 Katılımcılar ({manifestParticipants.length} kişi)
                 </h4>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.sm }}>
-                  {manifestData.companions.map((c: any) => (
-                    <div key={c.id} style={{
-                      padding: theme.spacing.md,
-                      borderRadius: theme.borderRadius.md,
-                      background: theme.colors.surface,
-                      border: `1px solid ${theme.colors.border}`,
-                    }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div>
-                          <strong style={{ color: theme.colors.textPrimary }}>{c.name}</strong>
-                          {c.relationship && (
+                  {manifestParticipants.map((p: any) => {
+                    const customer = guests.find((g: any) => g.id === p.customerId);
+                    return (
+                      <div key={p.id} style={{
+                        padding: theme.spacing.md,
+                        borderRadius: theme.borderRadius.md,
+                        background: theme.colors.surface,
+                        border: `1px solid ${theme.colors.border}`,
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div>
+                            <strong style={{ color: theme.colors.textPrimary }}>{customer?.name || '—'}</strong>
                             <span style={{ marginLeft: theme.spacing.sm, fontSize: theme.typography.small, color: theme.colors.textLight }}>
-                              ({c.relationship})
+                              ({p.role === 'main' ? 'Ana Katılımcı' : 'Beraberindeki'})
+                            </span>
+                          </div>
+                          {customer?.phone && (
+                            <span style={{ fontSize: theme.typography.small, color: theme.colors.textLight, fontFamily: theme.typography.fontFamilyMono }}>
+                              {customer.phone}
                             </span>
                           )}
                         </div>
-                        {c.birthDate && (
-                          <span style={{ fontSize: theme.typography.small, color: theme.colors.textLight }}>
-                            Doğum: {formatDateTR(c.birthDate)}
-                          </span>
+                        {customer?.notes && (
+                          <div style={{
+                            marginTop: theme.spacing.sm, padding: theme.spacing.sm,
+                            background: `${theme.colors.warning}10`, borderRadius: theme.borderRadius.sm,
+                            borderLeft: `4px solid ${theme.colors.warning}`,
+                            fontSize: theme.typography.small, color: theme.colors.textPrimary,
+                            fontWeight: 500
+                          }}>
+                            ⚠ {customer.notes}
+                          </div>
                         )}
                       </div>
-                      {c.notes && (
-                        <div style={{
-                          marginTop: theme.spacing.sm, padding: theme.spacing.sm,
-                          background: `${theme.colors.warning}10`, borderRadius: theme.borderRadius.sm,
-                          borderLeft: `4px solid ${theme.colors.warning}`,
-                          fontSize: theme.typography.small, color: theme.colors.textPrimary,
-                          fontWeight: 500
-                        }}>
-                          ⚠ {c.notes}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -580,19 +866,6 @@ function ActiveToursPage() {
         )}
       </Modal>
 
-      {toast.show && (
-        <div style={{
-          position: 'fixed', bottom: theme.spacing.lg, right: theme.spacing.lg,
-          padding: `${theme.spacing.md} ${theme.spacing.lg}`,
-          backgroundColor: theme.colors.success, color: theme.colors.white,
-          borderRadius: theme.borderRadius.md, boxShadow: theme.shadows.lg,
-          zIndex: theme.zIndex.tooltip, animation: 'fadeIn 0.3s ease',
-          fontSize: theme.typography.body, fontWeight: 500,
-        }}>
-          ✅ {toast.message}
-        </div>
-      )}
-
       <ConfirmModal
         isOpen={confirmAction.show}
         title={confirmAction.title}
@@ -602,11 +875,15 @@ function ActiveToursPage() {
         onConfirm={confirmAction.onConfirm}
         onCancel={() => setConfirmAction(c => ({ ...c, show: false }))}
       />
-      <AlertModal
-        isOpen={alert.show}
-        title={alert.title}
-        message={alert.message}
-        onClose={() => setAlert(a => ({ ...a, show: false }))}
+      <ConfirmModal
+        isOpen={phoneDuplicateConfirm.show}
+        title="Telefon Numarası Uyarısı"
+        message={`${phoneDuplicateConfirm.guestPhone} numarası "${phoneDuplicateConfirm.guestName}" müşterisine kayıtlıdır. Yine de kaydetmek istiyor musunuz?`}
+        confirmText="Evet, Kaydet"
+        cancelText="İptal"
+        variant="outline"
+        onConfirm={phoneDuplicateConfirm.onConfirm}
+        onCancel={() => setPhoneDuplicateConfirm(c => ({ ...c, show: false }))}
       />
     </div>
   );

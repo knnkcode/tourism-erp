@@ -37,22 +37,4 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
   </Modal>
 );
 
-interface AlertModalProps {
-  isOpen: boolean;
-  title: string;
-  message: string;
-  onClose: () => void;
-}
-
-const AlertModal: React.FC<AlertModalProps> = ({ isOpen, title, message, onClose }) => (
-  <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm"
-    footer={
-      <Button variant="primary" onClick={onClose}>Tamam</Button>
-    }>
-    <p style={{ margin: 0, fontSize: theme.typography.body, color: theme.colors.textSecondary, lineHeight: 1.6 }}>
-      {message}
-    </p>
-  </Modal>
-);
-
-export { ConfirmModal, AlertModal };
+export { ConfirmModal };

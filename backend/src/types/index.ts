@@ -4,10 +4,12 @@ export interface Vehicle {
   plate: string;
   brand: string;
   model: string;
+  vehicleType: 'vip' | 'rental';
   segment: 'EKONOMİ' | 'ORTA' | 'PREMIUM' | 'VIP';
   fuelType: 'BENZİN' | 'DİZEL' | 'ELEKTRİK' | 'HYBRID';
   year: number;
-  status: 'MÜSAİT' | 'KİRALI' | 'BAKIMDA';
+  status: 'MÜSAİT' | 'KİRALI' | 'BAKIMDA' | 'ARIZALI' | 'PASIF';
+  statusNote?: string;
   // Sabit aylık giderler
   insuranceCost: number;      // Sigorta (yıllık)
   cascoCost: number;          // Kasko (yıllık)
@@ -144,19 +146,20 @@ export interface MasterGuest {
   name: string;
   phone: string;
   email: string;
+  idType: 'tc' | 'pasaport';
   passportNo: string;
+  country: string;
   notes: string;
+  source: 'vip_tur' | 'rent_a_car' | 'potansiyel' | 'konaklama';
   createdAt: string;
 }
 
-// Refakatçi (Companion) tipi
-export interface Companion {
+// Tur Katılımcısı (TourParticipant) tipi
+export interface TourParticipant {
   id: number;
-  masterGuestId: number;
-  name: string;
-  birthDate: string;
-  relationship: string;
-  notes: string;
+  tourId: number;
+  customerId: number;
+  role: 'main' | 'companion';
   createdAt: string;
 }
 
@@ -186,4 +189,47 @@ export interface InternationalTour {
   startDate: string;
   endDate: string;
   status: 'pending' | 'completed' | 'cancelled';
+}
+
+// Araç Bakım/Arıza Kaydı (VehicleMaintenanceLog) tipi
+export interface VehicleMaintenanceLog {
+  id: number;
+  vehicleId: number;
+  statusType: 'BAKIMDA' | 'ARIZALI';
+  description: string;
+  estimatedReturnDate?: string;
+  cost?: number;
+  createdAt: string;
+  completed: boolean;
+  completedAt?: string;
+}
+
+// Aktivite Log (ActivityLog) tipi
+export interface ActivityLogEntry {
+  id: number;
+  userId: number;
+  userName: string;
+  userRole: string;
+  action: 'create' | 'update' | 'delete' | 'login';
+  resource: string;
+  resourceId?: number;
+  description: string;
+  details?: Record<string, any>;
+  timestamp: string;
+}
+
+// Kullanıcı (User) tipi
+export type UserRole = 'SUPER_ADMIN' | 'OPERATOR' | 'DRIVER';
+
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  password: string;
+  phone: string;
+  role: UserRole;
+  name: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
 }

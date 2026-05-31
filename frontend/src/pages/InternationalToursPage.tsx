@@ -7,7 +7,8 @@ import Modal from '../components/ui/Modal';
 import Table, { Column } from '../components/ui/Table';
 import Card from '../components/ui/Card';
 import StatusBadge from '../components/ui/StatusBadge';
-import { ConfirmModal, AlertModal } from '../components/ui/ConfirmModal';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { toast } from 'sonner';
 
 function formatDateTR(dateStr: string): string {
   if (!dateStr) return '-';
@@ -28,7 +29,7 @@ function InternationalToursPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingTour, setEditingTour] = useState<any>(null);
   const [confirmAction, setConfirmAction] = useState<{ show: boolean; title: string; message: string; onConfirm: () => void }>({ show: false, title: '', message: '', onConfirm: () => {} });
-  const [alert, setAlert] = useState<{ show: boolean; title: string; message: string }>({ show: false, title: '', message: '' });
+
   const [form, setForm] = useState({
     tourName: '', customerName: '', startDate: '', endDate: '',
     salePrice: '', supplyCost: '', commissionFixed: '', status: 'BEKLEMEDE'
@@ -47,7 +48,7 @@ function InternationalToursPage() {
 
   const handleSubmit = () => {
     if (!form.tourName || !form.customerName || !form.startDate) {
-      setAlert({ show: true, title: 'Uyarı', message: 'Lütfen zorunlu alanları doldurun!' });
+      toast.warning('Lütfen zorunlu alanları doldurun!');
       return;
     }
     const method = editingTour ? 'put' : 'post';
@@ -240,12 +241,6 @@ function InternationalToursPage() {
         message={confirmAction.message}
         onConfirm={confirmAction.onConfirm}
         onCancel={() => setConfirmAction(a => ({ ...a, show: false }))}
-      />
-      <AlertModal
-        isOpen={alert.show}
-        title={alert.title}
-        message={alert.message}
-        onClose={() => setAlert(a => ({ ...a, show: false }))}
       />
     </div>
   );

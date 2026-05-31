@@ -7,7 +7,8 @@ import Modal from '../components/ui/Modal';
 import Table, { Column } from '../components/ui/Table';
 import Card from '../components/ui/Card';
 import StatusBadge from '../components/ui/StatusBadge';
-import { ConfirmModal, AlertModal } from '../components/ui/ConfirmModal';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { toast } from 'sonner';
 
 function formatDateTR(dateStr: string): string {
   if (!dateStr) return '-';
@@ -32,7 +33,7 @@ function HotelsPage() {
     salePrice: '', supplyCost: '', commission: '', status: 'BEKLEMEDE'
   });
   const [confirmAction, setConfirmAction] = useState<{ show: boolean; title: string; message: string; onConfirm: () => void }>({ show: false, title: '', message: '', onConfirm: () => {} });
-  const [alert, setAlert] = useState<{ show: boolean; title: string; message: string }>({ show: false, title: '', message: '' });
+
 
   const loadData = () => {
     api.get('/hotels')
@@ -47,14 +48,14 @@ function HotelsPage() {
 
   const handleSubmit = () => {
     if (!form.hotelName || !form.customerName || !form.checkInDate || !form.checkOutDate) {
-      setAlert({ show: true, title: 'Uyarı', message: 'Lütfen tüm zorunlu alanları doldurun!' });
+      toast.warning('Lütfen tüm zorunlu alanları doldurun!');
       return;
     }
     const checkIn = new Date(form.checkInDate);
     const checkOut = new Date(form.checkOutDate);
     const nights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
     if (nights < 1) {
-      setAlert({ show: true, title: 'Uyarı', message: 'Çıkış tarihi giriş tarihinden sonra olmalıdır!' });
+      toast.warning('Çıkış tarihi giriş tarihinden sonra olmalıdır!');
       return;
     }
     const netProfit = Number(form.salePrice.replace(/\D/g, '')) - Number(form.supplyCost.replace(/\D/g, '')) - Number(form.commission.replace(/\D/g, ''));
@@ -251,12 +252,6 @@ function HotelsPage() {
         message={confirmAction.message}
         onConfirm={confirmAction.onConfirm}
         onCancel={() => setConfirmAction(c => ({ ...c, show: false }))}
-      />
-      <AlertModal
-        isOpen={alert.show}
-        title={alert.title}
-        message={alert.message}
-        onClose={() => setAlert(a => ({ ...a, show: false }))}
       />
     </div>
   );

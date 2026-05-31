@@ -1,6 +1,13 @@
 import { Request, Response } from 'express';
-import { mockRentals, mockVehicles, saveRentals, saveVehicles } from '../data/mockData';
-import type { Rental } from '../types';
+import { mockRentals, mockVehicles, mockGuests, mockTours, saveRentals, saveVehicles, saveGuests } from '../data/mockData';
+import type { Rental, MasterGuest } from '../types';
+import type { Tour } from '../data/mockData';
+import { logActivity } from '../data/activityLog';
+
+function datesOverlap(startA: string, endA: string, startB: string, endB: string): boolean {
+  if (!startA || !endA || !startB || !endB) return false;
+  return startA <= endB && endA >= startB;
+}
 
 let nextId = mockRentals.length > 0 ? Math.max(...mockRentals.map((r: Rental) => r.id)) + 1 : 1;
 
@@ -46,14 +53,52 @@ export const getRentalById = (req: Request, res: Response): void => {
   }
 };
 
+const validateTC = (tc: string): string | null => {
+  if (!/^\d{11}$/.test(tc)) {
+    return 'TC Kimlik No 11 haneli ve sadece rakamlardan oluşmalıdır!';
+  }
+  if (tc[0] === '0') {
+    return 'TC Kimlik numarasının ilk hanesi 0 olamaz!';
+  }
+  const d = tc.split('').map(Number);
+  const oddSum = d[0] + d[2] + d[4] + d[6] + d[8];
+  const evenSum = d[1] + d[3] + d[5] + d[7];
+  const d10 = ((oddSum * 7 - evenSum) % 10 + 10) % 10;
+  if (d10 !== d[9]) {
+    return 'TC Kimlik numarası geçersiz! (10. hane doğrulaması başarısız)';
+  }
+  const sumFirst10 = d.slice(0, 10).reduce((a, b) => a + b, 0);
+  const d11 = sumFirst10 % 10;
+  if (d11 !== d[10]) {
+    return 'TC Kimlik numarası geçersiz! (11. hane doğrulaması başarısız)';
+  }
+  return null;
+};
+
 export const addRental = (req: Request, res: Response): void => {
   try {
+    const { idNumber, idType } = req.body;
+
+    if (idNumber) {
+      if (idType === 'tc') {
+        const error = validateTC(idNumber);
+        if (error) {
+          res.status(400).json({ success: false, message: error });
+          return;
+        }
+      }
+    }
+
+    const { country } = req.body;
     const newRental: Rental = {
       id: nextId++,
       referenceNo: `KİRALAMA-${String(mockRentals.length + 1).padStart(4, '0')}`,
       customerName: req.body.customerName || '',
-      idNumber: req.body.idNumber || '',
-      phone: req.body.phone || '',
+      idNumber: idNumber || '',
+      phone: (() => {
+        const p = (req.body.phone || '').replace(/\D/g, '');
+        return p ? `+${p.replace(/^05/, '905')}` : '';
+      })(),
       email: req.body.email || '',
       vehicleId: req.body.vehicleId || 0,
       vehiclePlate: req.body.vehiclePlate || '',
@@ -78,6 +123,53 @@ export const addRental = (req: Request, res: Response): void => {
       saveVehicles();
     }
 
+    // Auto-save customer to guest directory
+    if (newRental.customerName) {
+      const exists = mockGuests.find((g: MasterGuest) =>
+        g.name.toUpperCase() === newRental.customerName.toUpperCase() &&
+        (newRental.idNumber ? g.passportNo === newRental.idNumber : false)
+      );
+      if (exists) {
+        if (exists.source !== 'rent_a_car') {
+          exists.source = 'rent_a_car';
+          saveGuests();
+        }
+        // Check for overlapping active tours
+        const overlappingTours = mockTours.filter((t: Tour) => {
+          if (t.status !== 'AKTİF') return false;
+          if (t.guestId !== exists.id) return false;
+          return datesOverlap(t.startDate, t.endDate, newRental.startDate, newRental.endDate);
+        });
+        if (overlappingTours.length > 0) {
+          mockRentals.pop();
+          saveRentals();
+          res.status(409).json({
+            success: false,
+            message: `Bu müşterinin ${overlappingTours[0].startDate} - ${overlappingTours[0].endDate} tarihlerinde "${overlappingTours[0].tourName}" adlı aktif turu bulunuyor. Aynı müşteri aynı günlerde hem turda hem kiralık araçta olamaz!`
+          });
+          return;
+        }
+      } else {
+        const maxGuestId = mockGuests.length > 0 ? Math.max(...mockGuests.map((g: MasterGuest) => g.id)) : 0;
+        const resolvedIdType = idType === 'pasaport' ? 'pasaport' : 'tc';
+        const newGuest: MasterGuest = {
+          id: maxGuestId + 1,
+          name: newRental.customerName.toUpperCase(),
+          phone: newRental.phone || '', // already normalized from the rental
+          email: newRental.email || '',
+          idType: newRental.idNumber ? resolvedIdType : 'tc',
+          passportNo: newRental.idNumber || '',
+          country: country || '',
+          notes: `Rent a Car müşterisi olarak eklendi. Referans: ${newRental.referenceNo}`,
+          source: 'rent_a_car',
+          createdAt: new Date().toISOString()
+        };
+        mockGuests.push(newGuest);
+        saveGuests();
+      }
+    }
+
+    logActivity(req, 'create', 'rental', newRental.id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${newRental.customerName} müşterili kiralama eklendi`, { created: { referenceNo: newRental.referenceNo, customerName: newRental.customerName, vehiclePlate: newRental.vehiclePlate } });
     res.status(201).json({
       success: true,
       data: newRental
@@ -104,7 +196,54 @@ export const updateRental = (req: Request, res: Response): void => {
       return;
     }
 
-    const oldStatus = mockRentals[index].status;
+    const { idNumber, idType } = req.body;
+    if (idNumber) {
+      if (idType === 'tc') {
+        const error = validateTC(idNumber);
+        if (error) {
+          res.status(400).json({ success: false, message: error });
+          return;
+        }
+      }
+    }
+
+    // Check customer overlap on update
+    const newCustomerName = req.body.customerName || mockRentals[index].customerName;
+    const newIdNumber = req.body.idNumber || mockRentals[index].idNumber;
+    const newStartDate = req.body.startDate || mockRentals[index].startDate;
+    const newEndDate = req.body.endDate || mockRentals[index].endDate;
+    if (newCustomerName) {
+      const guest = mockGuests.find((g: MasterGuest) =>
+        g.name.toUpperCase() === newCustomerName.toUpperCase() &&
+        (newIdNumber ? g.passportNo === newIdNumber : false)
+      );
+      if (guest) {
+        const overlappingTours = mockTours.filter((t: Tour) => {
+          if (t.status !== 'AKTİF') return false;
+          if (t.guestId !== guest.id) return false;
+          return datesOverlap(t.startDate, t.endDate, newStartDate, newEndDate);
+        });
+        if (overlappingTours.length > 0) {
+          res.status(409).json({
+            success: false,
+            message: `Bu müşterinin ${overlappingTours[0].startDate} - ${overlappingTours[0].endDate} tarihlerinde "${overlappingTours[0].tourName}" adlı aktif turu bulunuyor. Aynı müşteri aynı günlerde hem turda hem kiralık araçta olamaz!`
+          });
+          return;
+        }
+      }
+    }
+
+    const oldState = {
+      status: mockRentals[index].status,
+      customerName: mockRentals[index].customerName,
+      vehiclePlate: mockRentals[index].vehiclePlate,
+      startDate: mockRentals[index].startDate,
+      endDate: mockRentals[index].endDate,
+      dailyPrice: mockRentals[index].dailyPrice,
+      totalPrice: mockRentals[index].totalPrice,
+      totalCost: mockRentals[index].totalCost,
+      notes: mockRentals[index].notes
+    };
     mockRentals[index] = {
       ...mockRentals[index],
       ...req.body,
@@ -116,7 +255,7 @@ export const updateRental = (req: Request, res: Response): void => {
     const vehicleIdx = mockVehicles.findIndex((v: any) => v.id === mockRentals[index].vehicleId);
     if (vehicleIdx !== -1) {
       const newStatus = mockRentals[index].status;
-      if (oldStatus !== newStatus) {
+      if (oldState.status !== newStatus) {
         if (newStatus === 'AKTİF') {
           mockVehicles[vehicleIdx].status = 'KİRALI';
         } else if (newStatus === 'TAMAMLANAN' || newStatus === 'İPTAL') {
@@ -126,6 +265,18 @@ export const updateRental = (req: Request, res: Response): void => {
       }
     }
 
+    const updated = mockRentals[index];
+    const changes: Record<string, { from: any; to: any }> = {};
+    if (updated.status !== oldState.status) changes.status = { from: oldState.status, to: updated.status };
+    if (updated.customerName !== oldState.customerName) changes.customerName = { from: oldState.customerName, to: updated.customerName };
+    if (updated.vehiclePlate !== oldState.vehiclePlate) changes.vehiclePlate = { from: oldState.vehiclePlate, to: updated.vehiclePlate };
+    if (updated.startDate !== oldState.startDate) changes.startDate = { from: oldState.startDate, to: updated.startDate };
+    if (updated.endDate !== oldState.endDate) changes.endDate = { from: oldState.endDate, to: updated.endDate };
+    if (updated.dailyPrice !== oldState.dailyPrice) changes.dailyPrice = { from: oldState.dailyPrice, to: updated.dailyPrice };
+    if (updated.totalPrice !== oldState.totalPrice) changes.totalPrice = { from: oldState.totalPrice, to: updated.totalPrice };
+    if (updated.totalCost !== oldState.totalCost) changes.totalCost = { from: oldState.totalCost, to: updated.totalCost };
+    if (updated.notes !== oldState.notes) changes.notes = { from: oldState.notes, to: updated.notes };
+    logActivity(req, 'update', 'rental', id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${updated.customerName} müşterili kiralama güncellendi`, { changes });
     res.json({
       success: true,
       data: mockRentals[index]
@@ -162,6 +313,7 @@ export const deleteRental = (req: Request, res: Response): void => {
       saveVehicles();
     }
 
+    logActivity(req, 'delete', 'rental', id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${deleted.customerName} müşterili kiralama silindi`, { deleted: { referenceNo: deleted.referenceNo, customerName: deleted.customerName, vehiclePlate: deleted.vehiclePlate } });
     res.json({
       success: true,
       message: 'Kiralama başarıyla silindi'

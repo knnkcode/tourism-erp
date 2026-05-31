@@ -6,7 +6,8 @@ import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
 import Table, { Column } from '../components/ui/Table';
 import Card from '../components/ui/Card';
-import { ConfirmModal, AlertModal } from '../components/ui/ConfirmModal';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { toast } from 'sonner';
 import { Driver } from '../types';
 
 function formatPhone(value: string): string {
@@ -23,9 +24,7 @@ function DriversPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
   const [form, setForm] = useState({ name: '', phone: '', photo: '' });
-  const [toast, setToast] = useState<{ show: boolean; message: string }>({ show: false, message: '' });
   const [confirmAction, setConfirmAction] = useState<{ show: boolean; title: string; message: string; onConfirm: () => void }>({ show: false, title: '', message: '', onConfirm: () => {} });
-  const [alert, setAlert] = useState<{ show: boolean; title: string; message: string }>({ show: false, title: '', message: '' });
 
   const loadDrivers = () => {
     api.get('/drivers')
@@ -54,20 +53,39 @@ function DriversPage() {
     }
   };
 
-  const handleSubmit = () => {
-    if (!form.name || !form.phone) {
-      setAlert({ show: true, title: 'Uyarı', message: 'Lütfen tüm alanları doldurun!' });
-      return;
-    }
-    api.post('/drivers', { ...form, name: form.name.toUpperCase() })
+  const submitDriver = (forceDuplicate = false) => {
+    api.post('/drivers', { ...form, name: form.name.toUpperCase(), forceDuplicate: forceDuplicate || undefined })
       .then(() => {
         setShowForm(false);
         setForm({ name: '', phone: '', photo: '' });
         loadDrivers();
-        setToast({ show: true, message: 'Şoför başarıyla eklendi' });
-        setTimeout(() => setToast({ show: false, message: '' }), 3000);
+        toast.success('Şoför başarıyla eklendi');
       })
-      .catch(err => setAlert({ show: true, title: 'Hata', message: 'Hata: ' + err.message }));
+      .catch(err => {
+        const code = err.response?.data?.code;
+        const msg = err.response?.data?.message || err.message;
+        if (code === 'NAME_DUPLICATE' || code === 'PHONE_DUPLICATE') {
+          setConfirmAction({
+            show: true,
+            title: 'Onay Gerekli',
+            message: msg,
+            onConfirm: () => {
+              setConfirmAction(prev => ({ ...prev, show: false }));
+              submitDriver(true);
+            },
+          });
+        } else {
+          toast.error(msg);
+        }
+      });
+  };
+
+  const handleSubmit = () => {
+    if (!form.name || !form.phone) {
+      toast.warning('Lütfen tüm alanları doldurun!');
+      return;
+    }
+    submitDriver();
   };
 
   const handleUpdate = () => {
@@ -79,8 +97,7 @@ function DriversPage() {
       .then(() => {
         loadDrivers();
         setEditingDriver(null);
-        setToast({ show: true, message: 'Şoför başarıyla güncellendi' });
-        setTimeout(() => setToast({ show: false, message: '' }), 3000);
+        toast.success('Şoför başarıyla güncellendi');
       })
       .catch(err => console.error('Güncellenemedi:', err));
   };
@@ -94,8 +111,7 @@ function DriversPage() {
         api.delete(`/drivers/${id}`)
           .then(() => {
             loadDrivers();
-            setToast({ show: true, message: 'Şoför başarıyla silindi' });
-            setTimeout(() => setToast({ show: false, message: '' }), 3000);
+            toast.success('Şoför başarıyla silindi');
           })
           .catch(err => console.error('Silinemedi:', err));
       }
@@ -284,32 +300,12 @@ function DriversPage() {
         )}
       </Modal>
 
-      {/* Toast Notification */}
-      {toast.show && (
-        <div style={{
-          position: 'fixed', bottom: theme.spacing.lg, right: theme.spacing.lg,
-          padding: `${theme.spacing.md} ${theme.spacing.lg}`,
-          backgroundColor: theme.colors.success, color: theme.colors.white,
-          borderRadius: theme.borderRadius.md, boxShadow: theme.shadows.lg,
-          zIndex: theme.zIndex.tooltip, animation: 'fadeIn 0.3s ease',
-          fontSize: theme.typography.body, fontWeight: 500,
-        }}>
-          ✅ {toast.message}
-        </div>
-      )}
-
       <ConfirmModal
         isOpen={confirmAction.show}
         title={confirmAction.title}
         message={confirmAction.message}
         onConfirm={() => { confirmAction.onConfirm(); setConfirmAction(prev => ({ ...prev, show: false })); }}
         onCancel={() => setConfirmAction(prev => ({ ...prev, show: false }))}
-      />
-      <AlertModal
-        isOpen={alert.show}
-        title={alert.title}
-        message={alert.message}
-        onClose={() => setAlert(prev => ({ ...prev, show: false }))}
       />
     </div>
   );

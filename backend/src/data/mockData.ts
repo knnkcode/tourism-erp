@@ -1,4 +1,4 @@
-import { Vehicle, Driver, Rental, Trip, HotelReservation, InternationalTour, MasterGuest, Companion } from '../types';
+import { Vehicle, Driver, Rental, Trip, HotelReservation, InternationalTour, MasterGuest, TourParticipant, User, VehicleMaintenanceLog } from '../types';
 import { loadFromFile, saveToFile } from './storage';
 
 const DB_KEY_TOURS = 'tours';
@@ -10,7 +10,9 @@ const DB_KEY_HOTELS = 'hotels';
 const DB_KEY_INTERNATIONAL = 'internationalTours';
 const DB_KEY_TOUR_PROGRAMS = 'tourPrograms';
 const DB_KEY_GUESTS = 'guests';
-const DB_KEY_COMPANIONS = 'companions';
+const DB_KEY_TOUR_PARTICIPANTS = 'tourParticipants';
+const DB_KEY_USERS = 'users';
+const DB_KEY_MAINTENANCE_LOGS = 'maintenanceLogs';
 
 // TURLAR
 export interface Tour {
@@ -30,7 +32,6 @@ export interface Tour {
   createdAt: string;
   tourProgramId?: number;
   guestId?: number;
-  companionIds?: number[];
 }
 
 // TUR PROGRAMI
@@ -50,6 +51,7 @@ const defaultVehicles: Vehicle[] = [
     plate: '34 ABC 123',
     brand: 'TOYOTA',
     model: 'COROLLA',
+    vehicleType: 'vip',
     segment: 'EKONOMİ',
     fuelType: 'BENZİN',
     year: 2023,
@@ -71,6 +73,7 @@ const defaultVehicles: Vehicle[] = [
     plate: '34 XYZ 456',
     brand: 'BMW',
     model: '5 SERIES',
+    vehicleType: 'vip',
     segment: 'PREMIUM',
     fuelType: 'DİZEL',
     year: 2024,
@@ -91,6 +94,7 @@ const defaultVehicles: Vehicle[] = [
     plate: '06 MNO 789',
     brand: 'MERCEDES',
     model: 'E-CLASS',
+    vehicleType: 'rental',
     segment: 'PREMIUM',
     fuelType: 'DİZEL',
     year: 2023,
@@ -251,52 +255,30 @@ const defaultGuests: MasterGuest[] = [
   {
     id: 1,
     name: 'AHMET YILMAZ',
-    phone: '05321234567',
+    phone: '+905321234567',
     email: 'ahmet@example.com',
-    passportNo: 'TR123456789',
+    idType: 'tc',
+    passportNo: '12345678901',
+    country: 'Türkiye',
     notes: 'Gluten alerjisi var. Deniz kenarında otel tercih edilmeli.',
+    source: 'potansiyel',
     createdAt: '2026-01-15T00:00:00.000Z'
   },
   {
     id: 2,
     name: 'ZEYNEP KAYA',
-    phone: '05339876543',
+    phone: '+905339876543',
     email: 'zeynep@example.com',
+    idType: 'pasaport',
     passportNo: 'TR987654321',
+    country: 'Türkiye',
     notes: 'Yürüme engelli, tekerlekli sandalye erişimi olan araç ve otel gerekiyor.',
+    source: 'potansiyel',
     createdAt: '2026-02-10T00:00:00.000Z'
   }
 ];
 
-const defaultCompanions: Companion[] = [
-  {
-    id: 1,
-    masterGuestId: 1,
-    name: 'AYŞE YILMAZ',
-    birthDate: '1985-06-15',
-    relationship: 'Eşi',
-    notes: 'Deniz ürünleri alerjisi var.',
-    createdAt: '2026-01-15T00:00:00.000Z'
-  },
-  {
-    id: 2,
-    masterGuestId: 1,
-    name: 'ALİ YILMAZ',
-    birthDate: '2010-03-22',
-    relationship: 'Oğlu',
-    notes: 'Çocuk koltuğu gerekli.',
-    createdAt: '2026-01-15T00:00:00.000Z'
-  },
-  {
-    id: 3,
-    masterGuestId: 2,
-    name: 'MEHMET KAYA',
-    birthDate: '1980-11-05',
-    relationship: 'Eşi',
-    notes: '',
-    createdAt: '2026-02-10T00:00:00.000Z'
-  }
-];
+const defaultTourParticipants: TourParticipant[] = [];
 
 const defaultHotels: HotelReservation[] = [
   {
@@ -312,6 +294,45 @@ const defaultHotels: HotelReservation[] = [
     commission: 3000,
     netProfit: 3000,
     status: 'pending'
+  }
+];
+
+const defaultUsers: User[] = [
+  {
+    id: 1,
+    username: 'admin',
+    email: 'admin@turizmerp.com',
+    password: '$2b$10$Mv1KKD1bsaHnZAubnypi9eKBOzgIgdegUVeZE0ZBYxX6i5lL.9dS2', // admin123
+    phone: '05321111111',
+    role: 'SUPER_ADMIN',
+    name: 'Sistem Yöneticisi',
+    active: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z'
+  },
+  {
+    id: 2,
+    username: 'operator',
+    email: 'operator@turizmerp.com',
+    password: '$2b$10$oCeFrccJRJIfRPP.XguszOIsSU8hUoYIfFnks6ygF3mQEeM/WgU1i', // user123
+    phone: '05322222222',
+    role: 'OPERATOR',
+    name: 'Operatör Kullanıcı',
+    active: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z'
+  },
+  {
+    id: 3,
+    username: 'driver',
+    email: 'driver@turizmerp.com',
+    password: '$2b$10$oCeFrccJRJIfRPP.XguszOIsSU8hUoYIfFnks6ygF3mQEeM/WgU1i', // user123
+    phone: '05323333333',
+    role: 'DRIVER',
+    name: 'Şoför Kullanıcı',
+    active: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z'
   }
 ];
 
@@ -334,7 +355,10 @@ const defaultInternationalTours: InternationalTour[] = [
 ];
 
 export let mockTours: Tour[] = [];
-export let mockVehicles: Vehicle[] = loadFromFile(DB_KEY_VEHICLES, defaultVehicles);
+export let mockVehicles: Vehicle[] = loadFromFile(DB_KEY_VEHICLES, defaultVehicles).map(v => ({
+  ...v,
+  vehicleType: (v as any).vehicleType || 'vip'
+}));
 export let mockDrivers: Driver[] = loadFromFile(DB_KEY_DRIVERS, defaultDrivers);
 export let mockRentals: Rental[] = loadFromFile(DB_KEY_RENTALS, defaultRentals);
 export let mockTrips: Trip[] = loadFromFile(DB_KEY_TRIPS, defaultTrips);
@@ -342,7 +366,9 @@ export let mockHotelReservations: HotelReservation[] = loadFromFile(DB_KEY_HOTEL
 export let mockInternationalTours: InternationalTour[] = loadFromFile(DB_KEY_INTERNATIONAL, defaultInternationalTours);
 export let mockTourPrograms: TourProgram[] = loadFromFile(DB_KEY_TOUR_PROGRAMS, defaultTourPrograms);
 export let mockGuests: MasterGuest[] = loadFromFile(DB_KEY_GUESTS, defaultGuests);
-export let mockCompanions: Companion[] = loadFromFile(DB_KEY_COMPANIONS, defaultCompanions);
+export let mockTourParticipants: TourParticipant[] = loadFromFile(DB_KEY_TOUR_PARTICIPANTS, defaultTourParticipants);
+export let mockUsers: User[] = loadFromFile(DB_KEY_USERS, defaultUsers);
+export let mockMaintenanceLogs: VehicleMaintenanceLog[] = loadFromFile(DB_KEY_MAINTENANCE_LOGS, []);
 
 export function saveVehicles(): void { saveToFile(DB_KEY_VEHICLES, mockVehicles); }
 export function saveDrivers(): void { saveToFile(DB_KEY_DRIVERS, mockDrivers); }
@@ -352,4 +378,6 @@ export function saveHotels(): void { saveToFile(DB_KEY_HOTELS, mockHotelReservat
 export function saveInternationalTours(): void { saveToFile(DB_KEY_INTERNATIONAL, mockInternationalTours); }
 export function saveTourPrograms(): void { saveToFile(DB_KEY_TOUR_PROGRAMS, mockTourPrograms); }
 export function saveGuests(): void { saveToFile(DB_KEY_GUESTS, mockGuests); }
-export function saveCompanions(): void { saveToFile(DB_KEY_COMPANIONS, mockCompanions); }
+export function saveTourParticipants(): void { saveToFile(DB_KEY_TOUR_PARTICIPANTS, mockTourParticipants); }
+export function saveUsers(): void { saveToFile(DB_KEY_USERS, mockUsers); }
+export function saveMaintenanceLogs(): void { saveToFile(DB_KEY_MAINTENANCE_LOGS, mockMaintenanceLogs); }

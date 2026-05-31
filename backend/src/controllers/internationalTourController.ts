@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { mockInternationalTours, saveInternationalTours } from '../data/mockData';
 import type { InternationalTour } from '../types';
+import { logActivity } from '../data/activityLog';
 
 export const getAllInternationalTours = (req: Request, res: Response): void => {
   try {
@@ -76,6 +77,7 @@ export const addInternationalTour = (req: Request, res: Response): void => {
   
   mockInternationalTours.push(newTour);
   saveInternationalTours();
+  logActivity(req, 'create', 'internationalTour', newTour.id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${newTour.tourName} turu eklendi`, { created: { tourName: newTour.tourName, customerName: newTour.customerName, referenceNo: newTour.referenceNo } });
   res.json({ success: true, data: newTour });
 };
 
@@ -92,6 +94,19 @@ export const updateInternationalTour = (req: Request, res: Response): void => {
       return;
     }
 
+    const oldState = {
+      tourName: mockInternationalTours[index].tourName,
+      customerName: mockInternationalTours[index].customerName,
+      salePrice: mockInternationalTours[index].salePrice,
+      supplyCost: mockInternationalTours[index].supplyCost,
+      commissionRate: mockInternationalTours[index].commissionRate,
+      commissionFixed: mockInternationalTours[index].commissionFixed,
+      commission: mockInternationalTours[index].commission,
+      netProfit: mockInternationalTours[index].netProfit,
+      startDate: mockInternationalTours[index].startDate,
+      endDate: mockInternationalTours[index].endDate,
+      status: mockInternationalTours[index].status
+    };
     const sale = Number(req.body.salePrice) || 0;
     const supply = Number(req.body.supplyCost) || 0;
     const commRate = Number(req.body.commissionRate) || 0;
@@ -116,6 +131,19 @@ export const updateInternationalTour = (req: Request, res: Response): void => {
     
     mockInternationalTours[index] = updatedTour;
     saveInternationalTours();
+    const changes: Record<string, { from: any; to: any }> = {};
+    if (updatedTour.tourName !== oldState.tourName) changes.tourName = { from: oldState.tourName, to: updatedTour.tourName };
+    if (updatedTour.customerName !== oldState.customerName) changes.customerName = { from: oldState.customerName, to: updatedTour.customerName };
+    if (updatedTour.salePrice !== oldState.salePrice) changes.salePrice = { from: oldState.salePrice, to: updatedTour.salePrice };
+    if (updatedTour.supplyCost !== oldState.supplyCost) changes.supplyCost = { from: oldState.supplyCost, to: updatedTour.supplyCost };
+    if (updatedTour.commissionRate !== oldState.commissionRate) changes.commissionRate = { from: oldState.commissionRate, to: updatedTour.commissionRate };
+    if (updatedTour.commissionFixed !== oldState.commissionFixed) changes.commissionFixed = { from: oldState.commissionFixed, to: updatedTour.commissionFixed };
+    if (updatedTour.commission !== oldState.commission) changes.commission = { from: oldState.commission, to: updatedTour.commission };
+    if (updatedTour.netProfit !== oldState.netProfit) changes.netProfit = { from: oldState.netProfit, to: updatedTour.netProfit };
+    if (updatedTour.startDate !== oldState.startDate) changes.startDate = { from: oldState.startDate, to: updatedTour.startDate };
+    if (updatedTour.endDate !== oldState.endDate) changes.endDate = { from: oldState.endDate, to: updatedTour.endDate };
+    if (updatedTour.status !== oldState.status) changes.status = { from: oldState.status, to: updatedTour.status };
+    logActivity(req, 'update', 'internationalTour', id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${updatedTour.tourName} turu güncellendi`, { changes });
     res.json({ success: true, data: updatedTour });
   } catch (error) {
     res.status(500).json({
@@ -139,8 +167,10 @@ export const deleteInternationalTour = (req: Request, res: Response): void => {
       return;
     }
     
+    const deletedTour = mockInternationalTours[index];
     mockInternationalTours.splice(index, 1);
     saveInternationalTours();
+    logActivity(req, 'delete', 'internationalTour', id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${deletedTour.tourName} turu silindi`, { deleted: { tourName: deletedTour.tourName, customerName: deletedTour.customerName, referenceNo: deletedTour.referenceNo } });
     res.json({ success: true, message: 'Tur silindi' });
   } catch (error) {
     res.status(500).json({

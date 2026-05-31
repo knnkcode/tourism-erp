@@ -6,7 +6,7 @@ import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
 import Table, { Column } from '../components/ui/Table';
 import Card from '../components/ui/Card';
-import { ConfirmModal, AlertModal } from '../components/ui/ConfirmModal';
+import { toast } from 'sonner';
 import { TourProgram } from '../types';
 
 const tourTypeLabels: Record<string, string> = {
@@ -42,9 +42,7 @@ function TourProgramsPage() {
     name: '', type: 'gunluk' as 'gunluk' | 'haftalik' | 'ozel',
     defaultSalePrice: '', defaultCost: '', description: ''
   });
-  const [toast, setToast] = useState<{ show: boolean; message: string }>({ show: false, message: '' });
   const [deleteConfirm, setDeleteConfirm] = useState<{ show: boolean; id: number | null }>({ show: false, id: null });
-  const [alert, setAlert] = useState<{ show: boolean; title: string; message: string }>({ show: false, title: '', message: '' });
 
   const resetForm = () => setForm({
     name: '', type: 'gunluk', defaultSalePrice: '', defaultCost: '', description: ''
@@ -64,7 +62,7 @@ function TourProgramsPage() {
 
   const handleSubmit = () => {
     if (!form.name) {
-      setAlert({ show: true, title: 'Uyarı', message: 'Tur adı zorunludur!' });
+      toast.warning('Tur adı zorunludur!');
       return;
     }
     const payload = {
@@ -82,9 +80,8 @@ function TourProgramsPage() {
       setEditing(null);
       resetForm();
       loadData();
-      setToast({ show: true, message: editing ? 'Tur programı güncellendi' : 'Tur programı eklendi' });
-      setTimeout(() => setToast({ show: false, message: '' }), 3000);
-    }).catch(err => setAlert({ show: true, title: 'Hata', message: 'Hata: ' + (err.response?.data?.message || err.message) }));
+      toast.success(editing ? 'Tur programı güncellendi' : 'Tur programı eklendi');
+    }).catch(err => toast.error(err.response?.data?.message || err.message));
   };
 
   const handleDelete = (id: number) => setDeleteConfirm({ show: true, id });
@@ -94,8 +91,7 @@ function TourProgramsPage() {
     api.delete(`/tour-programs/${deleteConfirm.id}`)
       .then(() => {
         loadData();
-        setToast({ show: true, message: 'Tur programı silindi' });
-        setTimeout(() => setToast({ show: false, message: '' }), 3000);
+        toast.success('Tur programı silindi');
       });
     setDeleteConfirm({ show: false, id: null });
   };
@@ -266,24 +262,6 @@ function TourProgramsPage() {
         </p>
       </Modal>
 
-      <AlertModal
-        isOpen={alert.show}
-        title={alert.title}
-        message={alert.message}
-        onClose={() => setAlert(a => ({ ...a, show: false }))}
-      />
-      {toast.show && (
-        <div style={{
-          position: 'fixed', bottom: theme.spacing.lg, right: theme.spacing.lg,
-          padding: `${theme.spacing.md} ${theme.spacing.lg}`,
-          backgroundColor: theme.colors.success, color: theme.colors.white,
-          borderRadius: theme.borderRadius.md, boxShadow: theme.shadows.lg,
-          zIndex: theme.zIndex.tooltip, animation: 'fadeIn 0.3s ease',
-          fontSize: theme.typography.body, fontWeight: 500,
-        }}>
-          ✅ {toast.message}
-        </div>
-      )}
     </div>
   );
 }

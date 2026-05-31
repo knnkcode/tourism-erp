@@ -1,61 +1,76 @@
 import React from 'react'
-import { colors, spacing, borderRadius, typography, transitions } from '../../theme'
+import { theme } from '../../theme'
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline'
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'icon'
   loading?: boolean
-  icon?: React.ReactNode
 }
 
 export const Button: React.FC<ButtonProps> = ({
-  variant = 'primary',
-  size = 'md',
-  loading = false,
-  icon,
-  children,
-  style,
-  disabled,
-  ...props
+  variant = 'primary', size = 'md', loading = false, children, style, disabled, ...props
 }) => {
   const getVariantStyles = (): React.CSSProperties => {
     const base: React.CSSProperties = {
-      border: 'none',
       cursor: disabled || loading ? 'not-allowed' : 'pointer',
-      opacity: disabled || loading ? 0.6 : 1,
-      fontFamily: typography.fontFamily,
-      fontWeight: 500,
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.sm,
-      transition: `all ${transitions.fast}`,
+      opacity: disabled || loading ? 0.4 : 1,
+      fontFamily: theme.typography.fontFamily, fontWeight: 500,
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      gap: theme.spacing.sm, transition: `all ${theme.transitions.fast}`,
+      whiteSpace: 'nowrap', lineHeight: 1, letterSpacing: '0.01em',
     }
-
     switch (variant) {
       case 'primary':
-        return { ...base, backgroundColor: colors.primary, color: colors.white }
+        return {
+          ...base,
+          backgroundColor: theme.colors.cardBackground,
+          color: theme.colors.primary,
+          border: `1px solid ${theme.colors.primary}`,
+        }
       case 'secondary':
-        return { ...base, backgroundColor: colors.secondary, color: colors.white }
+        return {
+          ...base,
+          backgroundColor: theme.colors.cardBackground,
+          color: theme.colors.secondary,
+          border: `1px solid ${theme.colors.secondary}`,
+        }
       case 'danger':
-        return { ...base, backgroundColor: colors.danger, color: colors.white }
+        return {
+          ...base,
+          backgroundColor: theme.colors.cardBackground,
+          color: theme.colors.danger,
+          border: `1px solid ${theme.colors.danger}`,
+        }
       case 'ghost':
-        return { ...base, backgroundColor: 'transparent', color: colors.textPrimary }
+        return {
+          ...base,
+          backgroundColor: 'transparent',
+          color: theme.colors.textSecondary,
+          border: 'none',
+        }
       case 'outline':
-        return { ...base, backgroundColor: 'transparent', color: colors.primary, border: `1px solid ${colors.primary}` }
+        return {
+          ...base,
+          backgroundColor: theme.colors.cardBackground,
+          color: theme.colors.textPrimary,
+          border: `1px solid ${theme.colors.border}`,
+        }
       default:
         return base
     }
   }
 
   const getSizeStyles = (): React.CSSProperties => {
+    if (size === 'icon') {
+      return { width: '34px', height: '34px', padding: 0, fontSize: theme.typography.body, borderRadius: theme.borderRadius.md }
+    }
     switch (size) {
       case 'sm':
-        return { padding: `${spacing.xs} ${spacing.sm}`, fontSize: typography.small, borderRadius: borderRadius.sm }
+        return { padding: '5px 10px', fontSize: theme.typography.small, borderRadius: theme.borderRadius.md }
       case 'lg':
-        return { padding: `${spacing.md} ${spacing.lg}`, fontSize: typography.body, borderRadius: borderRadius.md }
-      default: // md
-        return { padding: `${spacing.sm} ${spacing.md}`, fontSize: typography.body, borderRadius: borderRadius.md }
+        return { padding: '9px 18px', fontSize: theme.typography.body, borderRadius: theme.borderRadius.md }
+      default:
+        return { padding: '7px 14px', fontSize: theme.typography.body, borderRadius: theme.borderRadius.md }
     }
   }
 
@@ -65,22 +80,26 @@ export const Button: React.FC<ButtonProps> = ({
       disabled={disabled || loading}
       onMouseEnter={(e) => {
         if (!disabled && !loading) {
-          e.currentTarget.style.opacity = '0.9'
-          e.currentTarget.style.transform = 'translateY(-1px)'
+          const v = variant
+          if (v === 'ghost') { e.currentTarget.style.backgroundColor = theme.colors.surface }
+          else if (v === 'outline') { e.currentTarget.style.borderColor = theme.colors.textLight }
+          else { e.currentTarget.style.backgroundColor = `${theme.colors.primary}08` }
         }
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.opacity = disabled || loading ? '0.6' : '1'
-        e.currentTarget.style.transform = 'none'
+        if (!disabled && !loading) {
+          const v = variant
+          if (v === 'ghost') { e.currentTarget.style.backgroundColor = 'transparent' }
+          else if (v === 'outline') { e.currentTarget.style.borderColor = theme.colors.border }
+          else { e.currentTarget.style.backgroundColor = theme.colors.cardBackground }
+        }
       }}
       {...props}
     >
       {loading ? (
         <span style={{ display: 'inline-block', width: '14px', height: '14px', border: '2px solid currentColor', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-      ) : icon}
-      {children}
+      ) : children}
     </button>
   )
 }
-
 export default Button

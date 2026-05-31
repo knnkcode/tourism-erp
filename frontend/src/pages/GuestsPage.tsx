@@ -3,11 +3,28 @@ import api from '../services/api';
 import { theme } from '../theme';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
+import PhoneInput from '../components/ui/PhoneInput';
 import Modal from '../components/ui/Modal';
 import Table, { Column } from '../components/ui/Table';
 import Card from '../components/ui/Card';
-import { ConfirmModal, AlertModal } from '../components/ui/ConfirmModal';
-import { MasterGuest, Companion } from '../types';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { toast } from 'sonner';
+import { MasterGuest } from '../types';
+import { countries } from '../constants/countries';
+
+function validateTCKN(tc: string): string | null {
+  if (!/^\d{11}$/.test(tc)) return 'TC Kimlik No 11 haneli ve sadece rakamlardan oluşmalıdır!';
+  if (tc[0] === '0') return 'TC Kimlik numarasının ilk hanesi 0 olamaz!';
+  const d = tc.split('').map(Number);
+  const oddSum = d[0] + d[2] + d[4] + d[6] + d[8];
+  const evenSum = d[1] + d[3] + d[5] + d[7];
+  const d10 = ((oddSum * 7 - evenSum) % 10 + 10) % 10;
+  if (d10 !== d[9]) return 'TC Kimlik numarası geçersiz!';
+  const sumFirst10 = d.slice(0, 10).reduce((a, b) => a + b, 0);
+  if (sumFirst10 % 10 !== d[10]) return 'TC Kimlik numarası geçersiz!';
+  return null;
+}
 
 function formatDateTR(dateStr: string): string {
   if (!dateStr) return '-';
@@ -16,53 +33,57 @@ function formatDateTR(dateStr: string): string {
   return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
 }
 
+const sourceLabels: Record<string, string> = {
+  vip_tur: 'VIP Tur',
+  rent_a_car: 'Rent a Car',
+  potansiyel: 'Potansiyel',
+  konaklama: 'Konaklama',
+};
+
+const sourceColors: Record<string, string> = {
+  vip_tur: '#8b5cf6',
+  rent_a_car: '#f59e0b',
+  potansiyel: '#64748b',
+  konaklama: '#06b6d4',
+};
+
 function GuestsPage() {
   const [guests, setGuests] = useState<MasterGuest[]>([]);
-  const [companions, setCompanions] = useState<Companion[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingGuest, setEditingGuest] = useState<MasterGuest | null>(null);
-  const [selectedGuest, setSelectedGuest] = useState<MasterGuest | null>(null);
   const [form, setForm] = useState({
-    name: '', phone: '', email: '', passportNo: '', notes: ''
+    name: '', phone: '', email: '', idType: 'tc', passportNo: '', country: '', notes: '', source: 'potansiyel'
   });
-  const [toast, setToast] = useState<{ show: boolean; message: string }>({ show: false, message: '' });
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [selectedGuest, setSelectedGuest] = useState<MasterGuest | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ show: boolean; id: number | null }>({ show: false, id: null });
-  const [alert, setAlert] = useState<{ show: boolean; title: string; message: string }>({ show: false, title: '', message: '' });
-  const [companionForm, setCompanionForm] = useState({
-    name: '', birthDate: '', relationship: '', notes: ''
-  });
-  const [showCompanionForm, setShowCompanionForm] = useState(false);
-  const [editingCompanion, setEditingCompanion] = useState<Companion | null>(null);
+  const [phoneDuplicateConfirm, setPhoneDuplicateConfirm] = useState<{
+    show: boolean; guestName: string; guestPhone: string; onConfirm: () => void;
+  }>({ show: false, guestName: '', guestPhone: '', onConfirm: () => {} });
 
-  const resetForm = () => setForm({ name: '', phone: '', email: '', passportNo: '', notes: '' });
-  const resetCompanionForm = () => setCompanionForm({ name: '', birthDate: '', relationship: '', notes: '' });
+  const resetForm = () => setForm({ name: '', phone: '', email: '', idType: 'tc', passportNo: '', country: '', notes: '', source: 'potansiyel' });
 
   const loadGuests = () => {
     api.get('/guests')
       .then(res => {
-        const data = Array.isArray(res.data) ? res.data : res.data?.data || [];
+        let data = Array.isArray(res.data) ? res.data : res.data?.data || [];
+        if (sourceFilter) {
+          data = data.filter((g: any) => g.source === sourceFilter);
+        }
         setGuests(data);
         setLoading(false);
       })
       .catch(() => setLoading(false));
   };
 
-  const loadCompanions = (guestId: number) => {
-    api.get(`/guests/${guestId}/companions`)
-      .then(res => {
-        setCompanions(Array.isArray(res.data) ? res.data : res.data?.data || []);
-      });
-  };
+  useEffect(() => { loadGuests(); }, [sourceFilter]);
 
-  useEffect(() => { loadGuests(); }, []);
+  const hasTurkishChars = (v: string) => /[çÇğĞıİöÖşŞüÜ]/.test(v);
 
-  const handleSubmit = () => {
-    if (!form.name) {
-      setAlert({ show: true, title: 'Uyarı', message: 'Müşteri adı zorunludur!' });
-      return;
-    }
-    const payload = { name: form.name, phone: form.phone, email: form.email, passportNo: form.passportNo, notes: form.notes };
+  const submitGuest = (forcePhoneDuplicate = false) => {
+    const payload: any = { name: form.name, phone: form.phone, email: form.email, idType: form.idType, passportNo: form.passportNo, country: form.country, notes: form.notes, source: form.source };
+    if (forcePhoneDuplicate) payload.forcePhoneDuplicate = true;
     const apiCall = editingGuest
       ? api.put(`/guests/${editingGuest.id}`, payload)
       : api.post('/guests', payload);
@@ -71,25 +92,74 @@ function GuestsPage() {
       setEditingGuest(null);
       resetForm();
       loadGuests();
-      setToast({ show: true, message: editingGuest ? 'Müşteri güncellendi' : 'Müşteri eklendi' });
-      setTimeout(() => setToast({ show: false, message: '' }), 3000);
-    }).catch(err => setAlert({ show: true, title: 'Hata', message: 'Hata: ' + (err.response?.data?.message || err.message) }));
+      toast.success(editingGuest ? 'Müşteri güncellendi' : 'Müşteri eklendi');
+    }).catch(err => toast.error(err.response?.data?.message || err.message));
   };
 
-  const handleSubmitCompanion = () => {
-    if (!companionForm.name || !selectedGuest) return;
-    const payload = companionForm;
-    const apiCall = editingCompanion
-      ? api.put(`/companions/${editingCompanion.id}`, payload)
-      : api.post(`/guests/${selectedGuest.id}/companions`, payload);
-    apiCall.then(() => {
-      setShowCompanionForm(false);
-      setEditingCompanion(null);
-      resetCompanionForm();
-      loadCompanions(selectedGuest.id);
-      setToast({ show: true, message: editingCompanion ? 'Refakatçi güncellendi' : 'Refakatçi eklendi' });
-      setTimeout(() => setToast({ show: false, message: '' }), 3000);
-    }).catch(err => setAlert({ show: true, title: 'Hata', message: 'Hata: ' + (err.response?.data?.message || err.message) }));
+  const handleSubmit = () => {
+    const nameTrimmed = form.name.trim();
+    if (!nameTrimmed || nameTrimmed.length < 3) {
+      toast.warning('Müşteri adı en az 3 karakter olmalıdır!');
+      return;
+    }
+    if (/^(.)\1+$/.test(nameTrimmed)) {
+      toast.warning('Müşteri adı aynı karakterden oluşamaz!');
+      return;
+    }
+    if (!/[aeiouAEIOUöÖüÜıİ]/.test(nameTrimmed)) {
+      toast.warning('Müşteri adı en az bir sesli harf içermelidir!');
+      return;
+    }
+    if (!form.country) {
+      toast.warning('Ülke seçimi zorunludur!');
+      return;
+    }
+    if (hasTurkishChars(form.email)) {
+      toast.warning('E-posta adresinde Türkçe karakter kullanmayınız! (ç,ğ,ı,İ,ö,ş,ü)');
+      return;
+    }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      toast.warning('Geçerli bir e-posta adresi giriniz!');
+      return;
+    }
+    if (form.phone) {
+      const cleanPhone = form.phone.replace(/\D/g, '');
+      if (!cleanPhone.startsWith('90') || cleanPhone.length !== 12 || !/^905\d{9}$/.test(cleanPhone)) {
+        toast.warning('Geçerli bir telefon numarası giriniz!');
+        return;
+      }
+    }
+    if (form.idType === 'tc' && form.passportNo) {
+      const tcError = validateTCKN(form.passportNo);
+      if (tcError) {
+        toast.warning(tcError);
+        return;
+      }
+    }
+    if (form.phone) {
+      const cleanPhone = form.phone.replace(/\D/g, '').replace(/^0/, '90');
+      const duplicatePhone = guests.find(g => g.phone.replace(/\D/g, '').replace(/^0/, '90') === cleanPhone && (!editingGuest || g.id !== editingGuest.id));
+      if (duplicatePhone) {
+        setPhoneDuplicateConfirm({
+          show: true,
+          guestName: duplicatePhone.name,
+          guestPhone: duplicatePhone.phone,
+          onConfirm: () => {
+            setPhoneDuplicateConfirm(c => ({ ...c, show: false }));
+            submitGuest(true);
+          }
+        });
+        return;
+      }
+    }
+    if (form.passportNo) {
+      const duplicatePassport = guests.find(g => g.passportNo === form.passportNo && (!editingGuest || g.id !== editingGuest.id));
+      if (duplicatePassport) {
+        toast.warning(form.idType === 'tc' ? 'Bu TC Kimlik numarası başka bir müşteriye kayıtlı!' : 'Bu pasaport numarası başka bir müşteriye kayıtlı!');
+        return;
+      }
+    }
+    submitGuest();
   };
 
   const handleDelete = (id: number) => setDeleteConfirm({ show: true, id });
@@ -97,10 +167,9 @@ function GuestsPage() {
     if (!deleteConfirm.id) return;
     api.delete(`/guests/${deleteConfirm.id}`)
       .then(() => {
-        if (selectedGuest?.id === deleteConfirm.id) { setSelectedGuest(null); setCompanions([]); }
+        if (selectedGuest?.id === deleteConfirm.id) { setSelectedGuest(null); }
         loadGuests();
-        setToast({ show: true, message: 'Müşteri silindi' });
-        setTimeout(() => setToast({ show: false, message: '' }), 3000);
+        toast.success('Müşteri silindi');
       });
     setDeleteConfirm({ show: false, id: null });
   };
@@ -120,16 +189,58 @@ function GuestsPage() {
       key: 'name', title: 'Ad Soyad',
       render: (g: any) => (
         <span
-          onClick={() => { setSelectedGuest(g); loadCompanions(g.id); }}
+          onClick={() => { setSelectedGuest(g); }}
           style={{ fontWeight: 600, cursor: 'pointer', color: theme.colors.primary, textDecoration: 'underline', textDecorationColor: `${theme.colors.primary}40` }}
         >
           {g.name}
         </span>
       )
     },
-    { key: 'phone', title: 'Telefon', render: (g: any) => <span style={{ fontFamily: theme.typography.fontFamilyMono }}>{g.phone || '—'}</span> },
+    {
+      key: 'phone', title: 'Telefon',
+      render: (g: any) => {
+        const p = g.phone || '';
+        const digits = p.replace(/\D/g, '');
+        let display = p;
+        if (digits.startsWith('05')) {
+          display = `+90 ${digits.slice(1, 4)} ${digits.slice(4, 7)} ${digits.slice(7, 9)} ${digits.slice(9)}`;
+        } else if (digits.startsWith('90')) {
+          display = `+${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}`;
+        }
+        return <span style={{ fontFamily: theme.typography.fontFamilyMono }}>{display || '—'}</span>;
+      }
+    },
     { key: 'email', title: 'E-posta', render: (g: any) => <span>{g.email || '—'}</span> },
-    { key: 'passportNo', title: 'TC/Passaport', render: (g: any) => <span style={{ fontFamily: theme.typography.fontFamilyMono }}>{g.passportNo || '—'}</span> },
+    {
+      key: 'idType', title: 'Tür', width: '100px',
+      render: (g: any) => (
+        <span style={{
+          display: 'inline-flex', alignItems: 'center', gap: '4px',
+          padding: '3px 10px', borderRadius: theme.borderRadius.full,
+          fontSize: theme.typography.xs, fontWeight: 600,
+          color: g.idType === 'tc' ? '#6366f1' : '#059669',
+          backgroundColor: g.idType === 'tc' ? '#6366f115' : '#05966915',
+        }}>
+          {g.idType === 'tc' ? 'TCKN' : 'Pasaport'}
+        </span>
+      )
+    },
+    { key: 'passportNo', title: 'No', render: (g: any) => <span style={{ fontFamily: theme.typography.fontFamilyMono }}>{g.passportNo || '—'}</span> },
+    { key: 'country', title: 'Ülke', render: (g: any) => <span>{g.country || '—'}</span> },
+    {
+      key: 'source', title: 'Kaynak', width: '120px',
+      render: (g: any) => (
+        <span style={{
+          display: 'inline-flex', alignItems: 'center', gap: '4px',
+          padding: '3px 10px', borderRadius: theme.borderRadius.full,
+          fontSize: theme.typography.xs, fontWeight: 600,
+          color: sourceColors[g.source] || '#64748b',
+          backgroundColor: `${sourceColors[g.source] || '#64748b'}15`,
+        }}>
+          {sourceLabels[g.source] || g.source || '—'}
+        </span>
+      )
+    },
     {
       key: 'createdAt', title: 'Kayıt',
       render: (g: any) => <span style={{ fontSize: theme.typography.small, color: theme.colors.textLight }}>{formatDateTR(g.createdAt)}</span>
@@ -140,40 +251,10 @@ function GuestsPage() {
         <div style={{ display: 'flex', gap: theme.spacing.sm }}>
           <Button variant="ghost" size="sm" onClick={() => {
             setEditingGuest(g);
-            setForm({ name: g.name, phone: g.phone || '', email: g.email || '', passportNo: g.passportNo || '', notes: g.notes || '' });
+            setForm({ name: g.name, phone: g.phone || '', email: g.email || '', idType: (g as any).idType || 'tc', passportNo: g.passportNo || '', country: g.country || '', notes: g.notes || '', source: g.source || 'manual' });
             setShowForm(true);
           }}>✏️</Button>
           <Button variant="ghost" size="sm" onClick={() => handleDelete(g.id)}>🗑️</Button>
-        </div>
-      )
-    }
-  ];
-
-  const companionCols: Column<any>[] = [
-    { key: 'idx', title: '#', width: '40px', render: (_, idx: number) => <span style={{ color: theme.colors.textLight }}>{idx + 1}</span> },
-    { key: 'name', title: 'Ad Soyad', render: (c: any) => <span style={{ fontWeight: 500 }}>{c.name}</span> },
-    { key: 'birthDate', title: 'Doğum', render: (c: any) => <span>{c.birthDate ? formatDateTR(c.birthDate) : '—'}</span> },
-    { key: 'relationship', title: 'Yakınlık', render: (c: any) => <span>{c.relationship || '—'}</span> },
-    {
-      key: 'notes', title: 'Notlar',
-      render: (c: any) => (
-        <span style={{ fontSize: theme.typography.small, color: c.notes ? theme.colors.warning : theme.colors.textLight, fontStyle: c.notes ? 'normal' : 'italic' }}>
-          {c.notes || '—'}
-        </span>
-      )
-    },
-    {
-      key: 'actions', title: '', width: '80px',
-      render: (c: any) => (
-        <div style={{ display: 'flex', gap: theme.spacing.xs }}>
-          <Button variant="ghost" size="sm" onClick={() => {
-            setEditingCompanion(c);
-            setCompanionForm({ name: c.name, birthDate: c.birthDate || '', relationship: c.relationship || '', notes: c.notes || '' });
-            setShowCompanionForm(true);
-          }}>✏️</Button>
-          <Button variant="ghost" size="sm" onClick={() => {
-            api.delete(`/companions/${c.id}`).then(() => { loadCompanions(selectedGuest!.id); setToast({ show: true, message: 'Refakatçi silindi' }); setTimeout(() => setToast({ show: false, message: '' }), 3000); });
-          }}>🗑️</Button>
         </div>
       )
     }
@@ -187,13 +268,32 @@ function GuestsPage() {
             👥 Müşteri Rehberi
           </h1>
           <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.small, color: theme.colors.textLight }}>
-            Ana müşterileri ve beraberindekileri yönetin
+            Müşterileri yönetin
           </p>
         </div>
         <Button variant="primary" onClick={() => { setEditingGuest(null); resetForm(); setShowForm(true); }}>
           ➕ Yeni Müşteri
         </Button>
       </div>
+
+      <Card padding="md">
+        <div style={{ display: 'flex', gap: theme.spacing.md, alignItems: 'flex-end' }}>
+          <div style={{ minWidth: '200px' }}>
+            <Select
+              label="Kaynak Filtrele"
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              options={[
+                { value: '', label: 'Tümü' },
+               { value: 'vip_tur', label: 'VIP Tur' },
+               { value: 'rent_a_car', label: 'Rent a Car' },
+               { value: 'konaklama', label: 'Konaklama' },
+               { value: 'potansiyel', label: 'Potansiyel' },
+              ]}
+            />
+          </div>
+        </div>
+      </Card>
 
       <Card padding="sm" noPadding>
         <Table columns={columns} data={guests} loading={loading} emptyText="Henüz müşteri eklenmemiş" />
@@ -210,12 +310,7 @@ function GuestsPage() {
                 {selectedGuest.phone && `${selectedGuest.phone}`}{selectedGuest.phone && selectedGuest.email ? ' • ' : ''}{selectedGuest.email && `${selectedGuest.email}`}
               </p>
             </div>
-            <div style={{ display: 'flex', gap: theme.spacing.sm, alignItems: 'center' }}>
-              <Button variant="outline" size="sm" onClick={() => { resetCompanionForm(); setEditingCompanion(null); setShowCompanionForm(true); }}>
-                ➕ Refakatçi Ekle
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setSelectedGuest(null)}>✕ Kapat</Button>
-            </div>
+            <Button variant="ghost" size="sm" onClick={() => setSelectedGuest(null)}>✕ Kapat</Button>
           </div>
 
           {selectedGuest.notes && (
@@ -230,11 +325,6 @@ function GuestsPage() {
               </p>
             </div>
           )}
-
-          <h4 style={{ margin: `0 0 ${theme.spacing.sm}`, fontSize: theme.typography.body, color: theme.colors.textSecondary }}>
-            Refakatçiler ({companions.length})
-          </h4>
-          <Table columns={companionCols} data={companions} loading={false} emptyText="Henüz refakatçi eklenmemiş" />
         </Card>
       )}
 
@@ -253,9 +343,53 @@ function GuestsPage() {
       >
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: theme.spacing.md }}>
           <Input label="Ad Soyad *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ad soyad girin" />
-          <Input label="Telefon" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="05XX XXX XX XX" />
+          <PhoneInput label="Telefon" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} placeholder="5XX XXX XX XX" />
           <Input label="E-posta" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="ornek@email.com" />
-          <Input label="TC / Pasaport No" value={form.passportNo} onChange={(e) => setForm({ ...form, passportNo: e.target.value })} placeholder="TCKN veya pasaport no" />
+          <Select
+            label="Kimlik Türü"
+            value={form.idType}
+            onChange={(e) => setForm({ ...form, idType: e.target.value, passportNo: '' })}
+            options={[
+              { value: 'tc', label: 'TC Kimlik No' },
+              { value: 'pasaport', label: 'Pasaport No' },
+            ]}
+          />
+          <Input
+            label={form.idType === 'tc' ? 'TC Kimlik No' : 'Pasaport No'}
+            value={form.passportNo}
+            onChange={(e) => setForm({ ...form, passportNo: form.idType === 'tc' ? e.target.value.replace(/\D/g, '').slice(0, 11) : e.target.value })}
+            placeholder={form.idType === 'tc' ? '11 haneli TCKN' : 'Pasaport numarası'}
+          />
+          <Select
+            label="Kaynak"
+            value={form.source}
+            onChange={(e) => setForm({ ...form, source: e.target.value })}
+            options={[
+              { value: 'potansiyel', label: 'Potansiyel' },
+              { value: 'vip_tur', label: 'VIP Tur' },
+              { value: 'rent_a_car', label: 'Rent a Car' },
+              { value: 'konaklama', label: 'Konaklama' },
+            ]}
+          />
+          <div style={{ marginBottom: theme.spacing.md }}>
+            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
+              Ülke
+            </label>
+            <select
+              value={form.country}
+              onChange={(e) => setForm({ ...form, country: e.target.value })}
+              style={{
+                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
+                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
+                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+                outline: 'none', boxSizing: 'border-box',
+              }}
+            >
+              <option value="">Seçiniz</option>
+              {countries.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
         </div>
         <div style={{ marginTop: theme.spacing.md }}>
           <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
@@ -266,45 +400,6 @@ function GuestsPage() {
             onChange={(e) => setForm({ ...form, notes: e.target.value })}
             placeholder="Gıda alerjileri, sağlık durumları, özel istekler..."
             rows={4}
-            style={{
-              width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-              border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-              fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-              color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
-              outline: 'none', boxSizing: 'border-box', resize: 'vertical',
-              lineHeight: 1.6
-            }}
-          />
-        </div>
-      </Modal>
-
-      {/* Add/Edit Companion Modal */}
-      <Modal
-        isOpen={showCompanionForm}
-        onClose={() => { setShowCompanionForm(false); setEditingCompanion(null); resetCompanionForm(); }}
-        title={editingCompanion ? 'Refakatçi Düzenle' : 'Refakatçi Ekle'}
-        size="md"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => { setShowCompanionForm(false); setEditingCompanion(null); resetCompanionForm(); }}>İptal</Button>
-            <Button variant="primary" onClick={handleSubmitCompanion}>{editingCompanion ? 'Güncelle' : 'Kaydet'}</Button>
-          </>
-        }
-      >
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: theme.spacing.md }}>
-          <Input label="Ad Soyad *" value={companionForm.name} onChange={(e) => setCompanionForm({ ...companionForm, name: e.target.value })} placeholder="Ad soyad" />
-          <Input label="Doğum Tarihi" type="date" value={companionForm.birthDate} onChange={(e) => setCompanionForm({ ...companionForm, birthDate: e.target.value })} />
-          <Input label="Yakınlık Derecesi" value={companionForm.relationship} onChange={(e) => setCompanionForm({ ...companionForm, relationship: e.target.value })} placeholder="Eşi, Oğlu, Kızı, Arkadaşı..." />
-        </div>
-        <div style={{ marginTop: theme.spacing.md }}>
-          <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-            Özel Notlar / Hassasiyetler
-          </label>
-          <textarea
-            value={companionForm.notes}
-            onChange={(e) => setCompanionForm({ ...companionForm, notes: e.target.value })}
-            placeholder="Alerji, sağlık durumu, özel istekler..."
-            rows={3}
             style={{
               width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
               border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
@@ -330,23 +425,21 @@ function GuestsPage() {
         }
       >
         <p style={{ margin: 0, fontSize: theme.typography.body, color: theme.colors.textSecondary }}>
-          Bu müşteriyi ve tüm refakatçilerini silmek istediğinizden emin misiniz?
+          Bu müşteriyi silmek istediğinizden emin misiniz?
         </p>
       </Modal>
 
-      <AlertModal isOpen={alert.show} title={alert.title} message={alert.message} onClose={() => setAlert(a => ({ ...a, show: false }))} />
-      {toast.show && (
-        <div style={{
-          position: 'fixed', bottom: theme.spacing.lg, right: theme.spacing.lg,
-          padding: `${theme.spacing.md} ${theme.spacing.lg}`,
-          backgroundColor: theme.colors.success, color: theme.colors.white,
-          borderRadius: theme.borderRadius.md, boxShadow: theme.shadows.lg,
-          zIndex: theme.zIndex.tooltip, animation: 'fadeIn 0.3s ease',
-          fontSize: theme.typography.body, fontWeight: 500,
-        }}>
-          ✅ {toast.message}
-        </div>
-      )}
+      {/* Phone Duplicate Confirmation */}
+      <ConfirmModal
+        isOpen={phoneDuplicateConfirm.show}
+        title="Telefon Numarası Uyarısı"
+        message={`${phoneDuplicateConfirm.guestPhone} numarası "${phoneDuplicateConfirm.guestName}" müşterisine kayıtlıdır. Yine de kaydetmek istiyor musunuz?`}
+        confirmText="Evet, Kaydet"
+        cancelText="İptal"
+        variant="outline"
+        onConfirm={phoneDuplicateConfirm.onConfirm}
+        onCancel={() => setPhoneDuplicateConfirm(c => ({ ...c, show: false }))}
+      />
     </div>
   );
 }

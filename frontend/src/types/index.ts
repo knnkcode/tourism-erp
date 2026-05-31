@@ -10,18 +10,11 @@ export interface MasterGuest {
   name: string;
   phone: string;
   email: string;
+  idType: 'tc' | 'pasaport';
   passportNo: string;
+  country: string;
   notes: string;
-  createdAt: string;
-}
-
-export interface Companion {
-  id: number;
-  masterGuestId: number;
-  name: string;
-  birthDate: string;
-  relationship: string;
-  notes: string;
+  source: 'vip_tur' | 'rent_a_car' | 'potansiyel' | 'konaklama';
   createdAt: string;
 }
 
@@ -35,15 +28,39 @@ export interface TourProgram {
   createdAt: string;
 }
 
+export type UserRole = 'SUPER_ADMIN' | 'OPERATOR' | 'DRIVER';
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  email: string;
+  role: UserRole;
+  name: string;
+}
+
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  phone: string;
+  role: UserRole;
+  name: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Vehicle {
   id: number;
   plate: string;
   brand: string;
   model: string;
+  vehicleType?: string;
   segment: string;
   fuelType: string;
   year: number;
   status: string;
+  statusNote?: string;
   ownerName?: string;
   driverName?: string;
   isOzmal?: string;

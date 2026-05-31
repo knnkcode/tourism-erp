@@ -1,13 +1,30 @@
 import { Request, Response } from 'express';
-import { mockVehicles, mockDrivers, saveVehicles } from '../data/mockData';
-import type { Vehicle } from '../types';
+import { mockVehicles, mockDrivers, mockTours, mockRentals, mockMaintenanceLogs, saveVehicles } from '../data/mockData';
+import type { Vehicle, VehicleMaintenanceLog } from '../types';
+import { logActivity } from '../data/activityLog';
+
+function getActiveMaintenanceStatuses(vehicleId: number): string[] {
+  const active = mockMaintenanceLogs.filter((l: VehicleMaintenanceLog) =>
+    l.vehicleId === vehicleId && !l.completed
+  );
+  return [...new Set(active.map((l: VehicleMaintenanceLog) => l.statusType))];
+}
 
 export const getAllVehicles = (req: Request, res: Response): void => {
   try {
+    recalculateVehicleStatuses();
+    let vehicles = mockVehicles.map(v => {
+      const activeStatuses = getActiveMaintenanceStatuses(v.id);
+      return { ...v, activeMaintenanceStatuses: activeStatuses };
+    });
+    const type = req.query.type as string;
+    if (type && (type === 'vip' || type === 'rental')) {
+      vehicles = vehicles.filter((v: any) => v.vehicleType === type);
+    }
     res.json({
       success: true,
-      data: mockVehicles,
-      total: mockVehicles.length
+      data: vehicles,
+      total: vehicles.length
     });
   } catch (error) {
     res.status(500).json({
@@ -138,6 +155,31 @@ export const calculateVehicleCost = (req: Request, res: Response): void => {
   }
 };
 
+export const recalculateVehicleStatuses = (): void => {
+  const now = new Date().toISOString().split('T')[0];
+  mockVehicles.forEach((v: Vehicle, idx: number) => {
+    const hasActiveLog = mockMaintenanceLogs.some((l: any) =>
+      l.vehicleId === v.id && !l.completed
+    );
+    if (hasActiveLog) return;
+    if (v.status === 'PASIF') return;
+    const isBusy = mockTours.some((t: any) =>
+      t.vehicleId === v.id &&
+      t.status === 'AKTİF' &&
+      t.endDate >= now
+    ) || mockRentals.some((r: any) =>
+      r.vehicleId === v.id &&
+      r.status === 'AKTİF' &&
+      r.endDate >= now
+    );
+    const newStatus = isBusy ? 'KİRALI' : 'MÜSAİT';
+    if (v.status !== newStatus) {
+      mockVehicles[idx] = { ...mockVehicles[idx], status: newStatus };
+    }
+  });
+  saveVehicles();
+};
+
 export const getVehicleStatistics = (req: Request, res: Response): void => {
   try {
     const stats = {
@@ -150,7 +192,9 @@ export const getVehicleStatistics = (req: Request, res: Response): void => {
       byStatus: {
         MÜSAİT: mockVehicles.filter((v: Vehicle) => v.status === 'MÜSAİT').length,
         KİRALI: mockVehicles.filter((v: Vehicle) => v.status === 'KİRALI').length,
-        BAKIMDA: mockVehicles.filter((v: Vehicle) => v.status === 'BAKIMDA').length
+        BAKIMDA: mockVehicles.filter((v: Vehicle) => v.status === 'BAKIMDA').length,
+        ARIZALI: mockVehicles.filter((v: Vehicle) => v.status === 'ARIZALI').length,
+        PASIF: mockVehicles.filter((v: Vehicle) => v.status === 'PASIF').length
       },
       byFuelType: {
         BENZİN: mockVehicles.filter((v: Vehicle) => v.fuelType === 'BENZİN').length,
@@ -171,33 +215,53 @@ export const getVehicleStatistics = (req: Request, res: Response): void => {
   }
 };
 export const addVehicle = (req: Request, res: Response): void => {
-  const { plate, brand, model, segment, fuelType, year, status, insuranceCost, cascoCost, mtvCost, maintenanceCost, ownerName, driverName, driverId, isOzmal, km, insuranceStartDate, vin } = req.body;
-  
-  const newVehicle: Vehicle = {
-    id: mockVehicles.length + 1,
-    plate: plate || '',
-    brand: brand || '',
-    model: model || '',
-    segment: segment || 'EKONOMİ',
-    fuelType: fuelType || 'BENZİN',
-    year: year || 2024,
-    status: status || 'MÜSAİT',
-    insuranceCost: insuranceCost || 0,
-    cascoCost: cascoCost || 0,
-    mtvCost: mtvCost || 0,
-    maintenanceCost: maintenanceCost || 0,
-    ownerName: ownerName || '',
-    driverName: driverName || '',
-    driverId: driverId || undefined,
-    isOzmal: isOzmal || '',
-    km: km || 0,
-    insuranceStartDate: insuranceStartDate || '',
-    vin: vin || ''
-  };
-  
-  mockVehicles.push(newVehicle);
-  saveVehicles();
-  res.json({ success: true, data: newVehicle });
+  try {
+    const { plate, brand, model, vehicleType, segment, fuelType, year, status, insuranceCost, cascoCost, mtvCost, maintenanceCost, ownerName, driverName, driverId, isOzmal, km, insuranceStartDate, vin } = req.body;
+    
+    console.log(`[addVehicle] received: plate="${plate}" brand="${brand}" model="${model}" vehicleType="${vehicleType}"`);
+
+    if (plate) {
+      const existing = mockVehicles.find((v: Vehicle) => v.plate === plate);
+      if (existing) {
+        res.status(400).json({ success: false, message: 'Bu plaka ile kayıtlı bir araç zaten mevcut!' });
+        return;
+      }
+    }
+    const nextId = mockVehicles.length > 0 ? Math.max(...mockVehicles.map(v => v.id)) + 1 : 1;
+    const newVehicle: Vehicle = {
+      id: nextId,
+      plate: plate || '',
+      brand: brand || '',
+      model: model || '',
+      vehicleType: vehicleType || 'vip',
+      segment: segment || 'EKONOMİ',
+      fuelType: fuelType || 'BENZİN',
+      year: year || 2024,
+      status: status || 'MÜSAİT',
+      insuranceCost: insuranceCost || 0,
+      cascoCost: cascoCost || 0,
+      mtvCost: mtvCost || 0,
+      maintenanceCost: maintenanceCost || 0,
+      ownerName: ownerName || '',
+      driverName: driverName || '',
+      driverId: driverId || undefined,
+      isOzmal: isOzmal || '',
+      km: km || 0,
+      insuranceStartDate: insuranceStartDate || '',
+      vin: vin || ''
+    };
+    
+    mockVehicles.push(newVehicle);
+    saveVehicles();
+    logActivity(req, 'create', 'vehicle', newVehicle.id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${newVehicle.plate} plakalı araç eklendi`, { created: { plate: newVehicle.plate, brand: newVehicle.brand, model: newVehicle.model } });
+    res.json({ success: true, data: newVehicle });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Araç eklenirken hata oluştu',
+      error: error instanceof Error ? error.message : 'Bilinmeyen hata'
+    });
+  }
 };
 
 export const updateVehicle = (req: Request, res: Response): void => {
@@ -214,10 +278,41 @@ export const updateVehicle = (req: Request, res: Response): void => {
       return;
     }
     
-    console.log('=== UPDATE VEHICLE CALLED ===');
     const currentVehicle = mockVehicles[index];
-    const { updatedAt, editingExpenseIndex, ownerName, driverName, driverId, isOzmal, km, history, ...expenseData } = req.body;
-    console.log('Body driverId:', driverId);
+    const oldState = {
+      vehicleType: currentVehicle.vehicleType,
+      driverId: currentVehicle.driverId,
+      driverName: currentVehicle.driverName,
+      insuranceCost: currentVehicle.insuranceCost,
+      cascoCost: currentVehicle.cascoCost,
+      mtvCost: currentVehicle.mtvCost,
+      maintenanceCost: currentVehicle.maintenanceCost,
+      fuelCost: currentVehicle.fuelCost,
+      tireCost: currentVehicle.tireCost,
+      extraMaintenance: currentVehicle.extraMaintenance,
+      extraMaintenanceDesc: currentVehicle.extraMaintenanceDesc,
+      otherCost: currentVehicle.otherCost,
+      otherCostDesc: currentVehicle.otherCostDesc,
+      status: currentVehicle.status,
+      statusNote: currentVehicle.statusNote,
+      ownerName: currentVehicle.ownerName,
+      isOzmal: currentVehicle.isOzmal,
+      km: currentVehicle.km,
+      insuranceStartDate: currentVehicle.insuranceStartDate,
+      vin: currentVehicle.vin
+    };
+    const { updatedAt, editingExpenseIndex, ownerName, driverName, driverId, isOzmal, km, history, status, statusNote, ...expenseData } = req.body;
+
+    let newStatus = currentVehicle.status;
+    if (status !== undefined) {
+      newStatus = status;
+    }
+    let newStatusNote = currentVehicle.statusNote;
+    if (newStatus === 'BAKIMDA' || newStatus === 'ARIZALI' || newStatus === 'PASIF') {
+      if (statusNote !== undefined) newStatusNote = statusNote;
+    } else {
+      newStatusNote = undefined;
+    }
     
     let expenses = currentVehicle.expenses || [];
     
@@ -252,30 +347,54 @@ export const updateVehicle = (req: Request, res: Response): void => {
     
     const updatedVehicle = { 
       ...currentVehicle, 
+      vehicleType: req.body.vehicleType !== undefined ? req.body.vehicleType : currentVehicle.vehicleType,
       driverId: driverId !== undefined ? driverId : currentVehicle.driverId,
       driverName: newDriverName,
-      insuranceCost: Number(req.body.insuranceCost) || 0,
-      cascoCost: Number(req.body.cascoCost) || 0,
-      mtvCost: Number(req.body.mtvCost) || 0,
-      maintenanceCost: Number(req.body.maintenanceCost) || 0,
-      fuelCost: Number(req.body.fuelCost) || 0,
-      tireCost: Number(req.body.tireCost) || 0,
-      extraMaintenance: Number(req.body.extraMaintenance) || 0,
-      extraMaintenanceDesc: req.body.extraMaintenanceDesc || '',
-      otherCost: Number(req.body.otherCost) || 0,
-      otherCostDesc: req.body.otherCostDesc || '',
-      status: req.body.status || 'MÜSAİT',
-      ownerName: req.body.ownerName || '',
-      isOzmal: req.body.isOzmal !== undefined ? req.body.isOzmal : currentVehicle.isOzmal || '',
-      km: Number(req.body.km) || 0,
-      insuranceStartDate: req.body.insuranceStartDate || '',
-      vin: req.body.vin || '',
+      insuranceCost: req.body.insuranceCost !== undefined ? Number(req.body.insuranceCost) : currentVehicle.insuranceCost,
+      cascoCost: req.body.cascoCost !== undefined ? Number(req.body.cascoCost) : currentVehicle.cascoCost,
+      mtvCost: req.body.mtvCost !== undefined ? Number(req.body.mtvCost) : currentVehicle.mtvCost,
+      maintenanceCost: req.body.maintenanceCost !== undefined ? Number(req.body.maintenanceCost) : currentVehicle.maintenanceCost,
+      fuelCost: req.body.fuelCost !== undefined ? Number(req.body.fuelCost) : currentVehicle.fuelCost,
+      tireCost: req.body.tireCost !== undefined ? Number(req.body.tireCost) : currentVehicle.tireCost,
+      extraMaintenance: req.body.extraMaintenance !== undefined ? Number(req.body.extraMaintenance) : currentVehicle.extraMaintenance,
+      extraMaintenanceDesc: req.body.extraMaintenanceDesc !== undefined ? req.body.extraMaintenanceDesc : currentVehicle.extraMaintenanceDesc,
+      otherCost: req.body.otherCost !== undefined ? Number(req.body.otherCost) : currentVehicle.otherCost,
+      otherCostDesc: req.body.otherCostDesc !== undefined ? req.body.otherCostDesc : currentVehicle.otherCostDesc,
+      status: newStatus,
+      statusNote: newStatusNote,
+      ownerName: req.body.ownerName !== undefined ? req.body.ownerName : currentVehicle.ownerName,
+      isOzmal: isOzmal !== undefined ? isOzmal : currentVehicle.isOzmal,
+      km: km !== undefined ? Number(km) : currentVehicle.km,
+      insuranceStartDate: req.body.insuranceStartDate !== undefined ? req.body.insuranceStartDate : currentVehicle.insuranceStartDate,
+      vin: req.body.vin !== undefined ? req.body.vin : currentVehicle.vin,
       expenses: expenses
     };
     
     mockVehicles[index] = updatedVehicle;
     saveVehicles();
     
+    const changes: Record<string, { from: any; to: any }> = {};
+    if (updatedVehicle.vehicleType !== oldState.vehicleType) changes.vehicleType = { from: oldState.vehicleType, to: updatedVehicle.vehicleType };
+    if (updatedVehicle.driverId !== oldState.driverId) changes.driverId = { from: oldState.driverId, to: updatedVehicle.driverId };
+    if (updatedVehicle.driverName !== oldState.driverName) changes.driverName = { from: oldState.driverName, to: updatedVehicle.driverName };
+    if (updatedVehicle.insuranceCost !== oldState.insuranceCost) changes.insuranceCost = { from: oldState.insuranceCost, to: updatedVehicle.insuranceCost };
+    if (updatedVehicle.cascoCost !== oldState.cascoCost) changes.cascoCost = { from: oldState.cascoCost, to: updatedVehicle.cascoCost };
+    if (updatedVehicle.mtvCost !== oldState.mtvCost) changes.mtvCost = { from: oldState.mtvCost, to: updatedVehicle.mtvCost };
+    if (updatedVehicle.maintenanceCost !== oldState.maintenanceCost) changes.maintenanceCost = { from: oldState.maintenanceCost, to: updatedVehicle.maintenanceCost };
+    if (updatedVehicle.fuelCost !== oldState.fuelCost) changes.fuelCost = { from: oldState.fuelCost, to: updatedVehicle.fuelCost };
+    if (updatedVehicle.tireCost !== oldState.tireCost) changes.tireCost = { from: oldState.tireCost, to: updatedVehicle.tireCost };
+    if (updatedVehicle.extraMaintenance !== oldState.extraMaintenance) changes.extraMaintenance = { from: oldState.extraMaintenance, to: updatedVehicle.extraMaintenance };
+    if (updatedVehicle.extraMaintenanceDesc !== oldState.extraMaintenanceDesc) changes.extraMaintenanceDesc = { from: oldState.extraMaintenanceDesc, to: updatedVehicle.extraMaintenanceDesc };
+    if (updatedVehicle.otherCost !== oldState.otherCost) changes.otherCost = { from: oldState.otherCost, to: updatedVehicle.otherCost };
+    if (updatedVehicle.otherCostDesc !== oldState.otherCostDesc) changes.otherCostDesc = { from: oldState.otherCostDesc, to: updatedVehicle.otherCostDesc };
+    if (updatedVehicle.status !== oldState.status) changes.status = { from: oldState.status, to: updatedVehicle.status };
+    if (updatedVehicle.statusNote !== oldState.statusNote) changes.statusNote = { from: oldState.statusNote, to: updatedVehicle.statusNote };
+    if (updatedVehicle.ownerName !== oldState.ownerName) changes.ownerName = { from: oldState.ownerName, to: updatedVehicle.ownerName };
+    if (updatedVehicle.isOzmal !== oldState.isOzmal) changes.isOzmal = { from: oldState.isOzmal, to: updatedVehicle.isOzmal };
+    if (updatedVehicle.km !== oldState.km) changes.km = { from: oldState.km, to: updatedVehicle.km };
+    if (updatedVehicle.insuranceStartDate !== oldState.insuranceStartDate) changes.insuranceStartDate = { from: oldState.insuranceStartDate, to: updatedVehicle.insuranceStartDate };
+    if (updatedVehicle.vin !== oldState.vin) changes.vin = { from: oldState.vin, to: updatedVehicle.vin };
+    logActivity(req, 'update', 'vehicle', id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${updatedVehicle.plate} plakalı araç güncellendi`, { changes });
     res.json({ success: true, data: updatedVehicle });
   } catch (error) {
     res.status(500).json({
@@ -299,8 +418,10 @@ export const deleteVehicle = (req: Request, res: Response): void => {
       return;
     }
     
+    const deletedVehicle = mockVehicles[index];
     mockVehicles.splice(index, 1);
     saveVehicles();
+    logActivity(req, 'delete', 'vehicle', id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${deletedVehicle.plate} plakalı araç silindi`, { deleted: { plate: deletedVehicle.plate, brand: deletedVehicle.brand, model: deletedVehicle.model } });
     res.json({ success: true, message: 'Araç silindi' });
   } catch (error) {
     res.status(500).json({
