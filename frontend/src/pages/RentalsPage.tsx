@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { theme } from '../theme';
@@ -11,16 +11,10 @@ import Card from '../components/ui/Card';
 import StatusBadge from '../components/ui/StatusBadge';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../components/ui/DropdownMenu';
-import { InfoIcon } from 'lucide-react';
+import { Info, Pencil, Trash2, Plus, AlertTriangle, Wrench, CheckCircle, Calendar, Key, Car } from 'lucide-react';
 import { toast } from 'sonner';
 import { countries } from '../constants/countries';
-
-const STATUS_COLORS: Record<string, string> = {
-  'MÜSAİT': 'success',
-  'KİRALI': 'danger',
-  'BAKIMDA': 'warning',
-  'ARIZALI': 'danger',
-};
+import { formatNumberInput } from '../utils/format';
 
 const STATUS_LABELS: Record<string, string> = {
   'MÜSAİT': 'Müsait',
@@ -28,6 +22,25 @@ const STATUS_LABELS: Record<string, string> = {
   'BAKIMDA': 'Bakımda',
   'ARIZALI': 'Arızalı',
 };
+
+function formatDateDDMMYYYY(dateStr: string): string {
+  if (!dateStr) return '—';
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+function remainingDaysBadge(dateStr: string): React.ReactNode {
+  if (!dateStr) return null;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const end = new Date(dateStr);
+  end.setHours(0, 0, 0, 0);
+  const diff = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  if (diff < 0) return <span style={{ display: 'inline-block', marginLeft: '8px', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600, background: '#fef2f2', color: '#dc2626' }}>Süresi doldu</span>;
+  if (diff <= 30) return <span style={{ display: 'inline-block', marginLeft: '8px', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600, background: '#fef2f2', color: '#dc2626' }}>{diff} gün kaldı</span>;
+  return null;
+}
 
 const carBrands: Record<string, string[]> = {
   'ALFA ROMEO': ['Giulia', 'Stelvio', 'Tonale', 'Junior', 'Giulietta', 'MiTo'],
@@ -79,6 +92,29 @@ const carBrands: Record<string, string[]> = {
 
 const carBrandsList = Object.keys(carBrands).sort();
 
+const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> = {
+  'MÜSAİT': { bg: '#ecfdf5', text: '#065f46', dot: '#059669' },
+  'KİRALI': { bg: '#fef2f2', text: '#991b1b', dot: '#dc2626' },
+  'BAKIMDA': { bg: '#fff7ed', text: '#9a3412', dot: '#d97706' },
+  'ARIZALI': { bg: '#fef2f2', text: '#991b1b', dot: '#dc2626' },
+  'PASIF': { bg: '#f1f5f9', text: '#475569', dot: '#64748b' },
+};
+
+function StatusPill({ status }: { status: string }) {
+  const s = STATUS_STYLES[status] || STATUS_STYLES['PASIF'];
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: '6px',
+      padding: '3px 10px', borderRadius: '20px',
+      fontSize: '12px', fontWeight: 600,
+      background: s.bg, color: s.text,
+    }}>
+      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: s.dot }} />
+      {STATUS_LABELS[status] || status}
+    </span>
+  );
+}
+
 const systemStatuses = ['MÜSAİT', 'KİRALI'];
 const manualStatuses = ['BAKIMDA', 'ARIZALI'];
 
@@ -103,7 +139,7 @@ function formatPlate(value: string): string {
 }
 
 function isValidPlate(plate: string): boolean {
-  return [/^\d{2} [A-Z]{1} \d{4}$/, /^\d{2} [A-Z]{2} \d{4}$/, /^\d{2} [A-Z]{2} \d{3}$/, /^\d{2} [A-Z]{3} \d{2}$/]
+  return [/^\d{2} [A-Z]{1} \d{4}$/, /^\d{2} [A-Z]{2} \d{4}$/, /^\d{2} [A-Z]{2} \d{3}$/, /^\d{2} [A-Z]{3} \d{2}$/, /^\d{2} [A-Z]{3} \d{3}$/]
     .some(p => p.test(plate));
 }
 
@@ -144,6 +180,15 @@ function RentalsPage() {
   const [showVehicleForm, setShowVehicleForm] = useState(false);
   const [showEditVehicleForm, setShowEditVehicleForm] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<any>(null);
+  const [showVehicleChange, setShowVehicleChange] = useState(false);
+  const [vehicleChangeRental, setVehicleChangeRental] = useState<any>(null);
+  const [changeNewVehicleId, setChangeNewVehicleId] = useState('');
+  const [changeReason, setChangeReason] = useState('ariza');
+  const [changeNote, setChangeNote] = useState('');
+  const [changeShowAddVehicle, setChangeShowAddVehicle] = useState(false);
+  const [changeNewVehicle, setChangeNewVehicle] = useState({ plate: '', brand: '', model: '', year: '' });
+  const [changeSaving, setChangeSaving] = useState(false);
+  const pendingChangeRef = useRef<any>(null);
   const [confirm, setConfirm] = useState<{ show: boolean; title: string; message: string; variant?: 'primary' | 'danger' | 'outline'; onConfirm: () => void }>({ show: false, title: '', message: '', onConfirm: () => {} });
 
   const [guests, setGuests] = useState<any[]>([]);
@@ -164,7 +209,7 @@ function RentalsPage() {
   const [vehicleForm, setVehicleForm] = useState({
     plate: '', brand: '', model: '', year: '', fuelType: 'BENZİN',
     segment: 'EKONOMİ', isOzmal: 'no', status: 'MÜSAİT', km: '', vin: '',
-    ownerName: '', insuranceStartDate: ''
+    ownerName: '', insuranceStartDate: '', hasCasco: '', cascoEndDate: ''
   });
 
   const [showInfoModal, setShowInfoModal] = useState<any>(null);
@@ -297,10 +342,29 @@ function RentalsPage() {
       plate: formattedPlate,
       vehicleType: 'rental',
       year: yearNum,
-      isOzmal: vehicleForm.isOzmal === 'yes'
-    }).then(() => {
+      isOzmal: vehicleForm.isOzmal === 'yes' ? 'yes' : '',
+    }).then((res: any) => {
       setShowVehicleForm(false);
-      setVehicleForm({ plate: '', brand: '', model: '', year: '', fuelType: 'BENZİN', segment: 'EKONOMİ', isOzmal: 'no', status: 'MÜSAİT', km: '', vin: '', ownerName: '', insuranceStartDate: '' });
+      setVehicleForm({ plate: '', brand: '', model: '', year: '', fuelType: 'BENZİN', segment: 'EKONOMİ', isOzmal: 'no', status: 'MÜSAİT', km: '', vin: '', ownerName: '', insuranceStartDate: '', hasCasco: '', cascoEndDate: '' });
+      // If there's a pending vehicle change, auto-apply it
+      const pc = pendingChangeRef.current;
+      if (pc) {
+        const newVehicleId = res.data?.data?.id || res.data?.id;
+        console.log('pendingChange:', { pc, newVehicleId, resData: res.data });
+        if (newVehicleId) {
+          const { rentalId, reason, note } = pc;
+          pendingChangeRef.current = null;
+          api.put(`/rentals/${rentalId}/change-vehicle`, { newVehicleId, reason, reasonNote: note }).then(() => {
+            toast.success('Araç oluşturuldu ve kiralamaya atandı');
+            setActiveTab('rentals');
+            loadData();
+          }).catch((err: any) => {
+            toast.error(err.response?.data?.message || 'Araç oluşturuldu ancak atanamadı');
+            loadData();
+          });
+          return;
+        }
+      }
       loadData();
     });
   };
@@ -321,6 +385,7 @@ function RentalsPage() {
       toast.warning('Geçersiz plaka formatı! Örn: 34 AB 123, 06 ABC 12');
       return;
     }
+    console.log('EDIT VEHICLE SENDING:', { hasCasco: editingVehicle.hasCasco, cascoEndDate: editingVehicle.cascoEndDate, editingVehicle });
     api.put(`/vehicles/${editingVehicle.id}`, {
       plate: formattedPlate,
       brand: editingVehicle.brand,
@@ -333,6 +398,8 @@ function RentalsPage() {
       ownerName: editingVehicle.ownerName || '',
       vin: editingVehicle.vin || '',
       insuranceStartDate: editingVehicle.insuranceStartDate || '',
+      hasCasco: editingVehicle.hasCasco || '',
+      cascoEndDate: editingVehicle.cascoEndDate || '',
       vehicleType: 'rental'
     }).then(() => {
       setShowEditVehicleForm(false);
@@ -552,33 +619,75 @@ function RentalsPage() {
     });
   };
 
+  const handleVehicleChange = () => {
+    if (!vehicleChangeRental || !changeNewVehicleId) return;
+    setChangeSaving(true);
+    api.put(`/rentals/${vehicleChangeRental.id}/change-vehicle`, {
+      newVehicleId: Number(changeNewVehicleId),
+      reason: changeReason,
+      reasonNote: changeNote
+    }).then((res: any) => {
+      toast.success(res.data?.message || 'Araç değiştirildi');
+      setShowVehicleChange(false);
+      setVehicleChangeRental(null);
+      setChangeNewVehicleId('');
+      setChangeReason('ariza');
+      setChangeNote('');
+      setChangeSaving(false);
+      loadData();
+    }).catch((err: any) => {
+      toast.error(err.response?.data?.message || err.message);
+      setChangeSaving(false);
+    });
+  };
+
+
   const vehicleColumns: Column<any>[] = [
-    { key: 'index', title: '#', width: '60px',
-      render: (_, idx: number) => (
+    {
+      key: 'index', title: '#', width: '56px',
+      render: (_: any, idx: number) => (
         <span style={{
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          width: '32px', height: '32px', borderRadius: theme.borderRadius.sm,
-          background: theme.colors.surface, fontSize: theme.typography.xs, fontWeight: 600, color: theme.colors.textLight
+          width: '28px', height: '28px', borderRadius: '6px',
+          background: '#f1f5f9', fontSize: '12px', fontWeight: 600, color: '#94a3b8'
         }}>{idx + 1}</span>
       )
     },
-      { key: 'plate', title: 'Plaka',
-        render: (v: any) => (
-          <span style={{
-            fontFamily: theme.typography.fontFamilyMono, fontWeight: 600,
-            color: theme.colors.primary, letterSpacing: '1px',
-          }}>{v.plate}</span>
-        )
-      },
-    { key: 'info', title: 'Araç Bilgileri',
+    {
+      key: 'plate', title: 'PLAKA', width: '140px',
+      render: (v: any) => (
+        <span
+          onClick={() => setShowInfoModal(v)}
+          style={{
+            fontFamily: "'JetBrains Mono', monospace", fontWeight: 600, fontSize: '13px',
+            color: '#3b82f6', cursor: 'pointer', letterSpacing: '0.04em',
+          }}
+        >
+          {v.plate}
+        </span>
+      )
+    },
+    {
+      key: 'info', title: 'ARAÇ BİLGİLERİ',
       render: (v: any) => (
         <div>
-          <div style={{ fontWeight: 600, color: theme.colors.textPrimary }}>{v.brand} {v.model}</div>
-          <div style={{ fontSize: theme.typography.xs, color: theme.colors.textLight }}>{v.segment} • {v.fuelType}</div>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a', lineHeight: 1.3 }}>
+            {v.brand} {v.model}
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+            {v.segment || '—'} · {v.fuelType || '—'}
+          </div>
         </div>
       )
     },
-    { key: 'status', title: 'Durum',
+    {
+      key: 'year', title: 'YIL', width: '72px',
+      render: (v: any) => (
+        <span style={{ color: '#475569', fontSize: '13px', fontWeight: 500 }}>{v.year}</span>
+      )
+    },
+    {
+      key: 'status', title: 'DURUM', width: '130px',
       render: (v: any) => {
         const activeMaintenance = v.activeMaintenanceStatuses || [];
         const hasActiveMaintenance = activeMaintenance.length > 0;
@@ -589,49 +698,33 @@ function RentalsPage() {
               <DropdownMenuTrigger asChild>
                 <span style={{ cursor: isUpdating ? 'wait' : 'pointer', opacity: isUpdating ? 0.7 : 1, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   {hasActiveMaintenance ? activeMaintenance.map((s: string) => (
-                    <StatusBadge key={s} status={(STATUS_COLORS[s] || 'default') as any} text={STATUS_LABELS[s] || s} size="sm" />
+                    <StatusPill key={s} status={s} />
                   )) : (
-                    <StatusBadge status={(STATUS_COLORS[v.status] || 'default') as any} text={STATUS_LABELS[v.status] || v.status} size="sm" />
+                    <StatusPill status={v.status} />
                   )}
                   {isUpdating && <span style={{ fontSize: '12px', animation: 'spin 0.8s linear infinite', display: 'inline-block' }}>⟳</span>}
                 </span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                <div style={{ padding: '4px 12px 6px', fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 600, letterSpacing: '0.5px' }}>
-                  MANUEL DURUM
-                </div>
+                <div style={{ padding: '4px 12px 6px', fontSize: '11px', color: '#64748b', fontWeight: 600, letterSpacing: '0.04em' }}>MANUEL DURUM</div>
                 {manualStatuses.map(s => (
                   <DropdownMenuItem key={s} onClick={() => handleStatusChange(v.id, s, true)}>
-                    <span style={{
-                      width: '8px', height: '8px', borderRadius: '50%',
-                      background: s === 'BAKIMDA' ? theme.colors.warning : theme.colors.danger,
-                      display: 'inline-block',
-                    }} />
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: s === 'BAKIMDA' ? '#d97706' : '#dc2626', display: 'inline-block' }} />
                     <span style={{ fontWeight: activeMaintenance.includes(s) ? 700 : 400 }}>{STATUS_LABELS[s]}</span>
-                    {activeMaintenance.includes(s) && <span style={{ marginLeft: '6px', fontSize: theme.typography.xs, color: theme.colors.textLight }}>✓</span>}
+                    {activeMaintenance.includes(s) && <CheckCircle size={12} style={{ marginLeft: '6px', color: '#64748b' }} />}
                   </DropdownMenuItem>
                 ))}
-                <div style={{ height: '1px', background: theme.colors.border, margin: '4px 0' }} />
-                <div style={{ padding: '4px 12px 6px', fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 600, letterSpacing: '0.5px' }}>
-                  SİSTEM DURUMU (otomatik)
-                </div>
+                <div style={{ height: '1px', background: '#e2e8f0', margin: '4px 0' }} />
+                <div style={{ padding: '4px 12px 6px', fontSize: '11px', color: '#64748b', fontWeight: 600, letterSpacing: '0.04em' }}>SİSTEM DURUMU (otomatik)</div>
                 {systemStatuses.map(s => {
                   const isActive = v.status === s && !hasActiveMaintenance;
                   const canSelect = !hasActiveMaintenance && s === 'MÜSAİT';
                   return (
-                    <DropdownMenuItem
-                      key={s}
-                      disabled={isActive || !canSelect}
-                      onClick={canSelect ? () => handleStatusChange(v.id, s) : undefined}
-                    >
-                      <span style={{
-                        width: '8px', height: '8px', borderRadius: '50%',
-                        background: s === 'MÜSAİT' ? theme.colors.success : theme.colors.danger,
-                        display: 'inline-block',
-                      }} />
+                    <DropdownMenuItem key={s} disabled={isActive || !canSelect} onClick={canSelect ? () => handleStatusChange(v.id, s) : undefined}>
+                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: s === 'MÜSAİT' ? '#059669' : '#dc2626', display: 'inline-block' }} />
                       <span style={{ fontWeight: isActive ? 700 : 400 }}>{STATUS_LABELS[s]}</span>
-                      {isActive && <span style={{ marginLeft: '6px', fontSize: theme.typography.xs, color: theme.colors.textLight }}>✓</span>}
-                      {canSelect && !isActive && <span style={{ marginLeft: '6px', fontSize: theme.typography.xs, color: theme.colors.primary }}>Dön</span>}
+                      {isActive && <CheckCircle size={12} style={{ marginLeft: '6px', color: '#64748b' }} />}
+                      {canSelect && !isActive && <span style={{ marginLeft: '6px', fontSize: '11px', color: '#3b82f6' }}>Dön</span>}
                     </DropdownMenuItem>
                   );
                 })}
@@ -641,33 +734,68 @@ function RentalsPage() {
         );
       }
     },
-    { key: 'actions', title: 'İşlemler', width: '240px',
+    {
+      key: 'actions', title: 'İŞLEMLER', width: '200px',
       render: (v: any) => (
-        <div style={{ display: 'flex', gap: theme.spacing.xs }}>
-          <Button variant="outline" size="icon" onClick={() => setShowInfoModal(v)} title="Detay">
-            <InfoIcon size={16} />
-          </Button>
-          <Button variant="outline" size="icon" onClick={() => {
-            setEditingVehicle({ ...v });
-            setShowEditVehicleForm(true);
-          }} title="Düzenle">
-            ✏️
-          </Button>
-          <Button variant="outline" size="icon" onClick={() => handleDeleteVehicle(v.id)} title="Sil">
-            🗑️
-          </Button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            onClick={() => setShowInfoModal(v)}
+            title="Detay"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9'; e.currentTarget.style.color = '#3b82f6'; e.currentTarget.style.borderColor = '#bfdbfe'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Info size={15} />
+          </button>
+          <button
+            onClick={() => { setEditingVehicle({ ...v }); setShowEditVehicleForm(true); }}
+            title="Düzenle"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9'; e.currentTarget.style.color = '#059669'; e.currentTarget.style.borderColor = '#a7f3d0'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Pencil size={15} />
+          </button>
+          <button
+            onClick={() => handleDeleteVehicle(v.id)}
+            title="Sil"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.color = '#dc2626'; e.currentTarget.style.borderColor = '#fecaca'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Trash2 size={15} />
+          </button>
           {v.status === 'MÜSAİT' && (!v.activeMaintenanceStatuses || v.activeMaintenanceStatuses.length === 0) && (
-            <Button variant="primary" size="sm" onClick={() => {
-              setForm({ ...form, vehicleId: v.id.toString(), status: 'AKTİF' });
-              setShowForm(true);
-            }}>Kirala</Button>
-          )}
-          {(v.status === 'KİRALI' || manualStatuses.includes(v.status)) && (
-            <StatusBadge
-              status={(v.status === 'KİRALI' ? 'danger' : STATUS_COLORS[v.status] || 'warning') as any}
-              text={STATUS_LABELS[v.status] || v.status}
-              size="sm"
-            />
+            <button
+              onClick={() => { setForm({ ...form, vehicleId: v.id.toString(), status: 'AKTİF' }); setShowForm(true); }}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '4px',
+                padding: '6px 14px', borderRadius: '6px',
+                background: '#1e293b', color: '#ffffff',
+                border: 'none', fontSize: '12px', fontWeight: 600,
+                cursor: 'pointer', fontFamily: "'Inter', sans-serif",
+                transition: 'all 0.15s ease',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = '#0f172a'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = '#1e293b'; }}
+            >
+              <Key size={13} /> Kirala
+            </button>
           )}
         </div>
       )
@@ -701,7 +829,7 @@ function RentalsPage() {
             }}>
               {r.phone && <div>📞 {(r.phone || '').replace(/\D/g, '').replace(/^(\d{2})(\d{3})(\d{3})(\d{2})(\d{2})$/, '+$1 $2 $3 $4 $5') || r.phone}</div>}
               {r.email && <div>✉️ {r.email}</div>}
-              {r.idNumber && <div>🪪 {r.idNumber}</div>}
+              {r.idNumber && <div>{r.idNumber}</div>}
               {r.notes && <div>📝 {r.notes}</div>}
             </div>
           )}
@@ -732,13 +860,51 @@ function RentalsPage() {
         <StatusBadge status={r.status === 'AKTİF' ? 'success' : r.status === 'BEKLEMEDE' ? 'warning' : 'danger'} text={r.status} size="sm" />
       )
     },
-    { key: 'actions', title: 'İşlemler', width: '140px',
+    { key: 'actions', title: 'İşlemler', width: '200px',
       render: (r: any) => (
-        <div style={{ display: 'flex', gap: theme.spacing.xs }}>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           {r.status === 'AKTİF' ? (
-            <Button variant="outline" size="sm" onClick={() => handleComplete(r.id)}>Kapat</Button>
+            <>
+              <Button variant="outline" size="sm" onClick={() => handleComplete(r.id)}>Kapat</Button>
+              <button
+                onClick={() => {
+                  setVehicleChangeRental(r);
+                  setChangeNewVehicleId('');
+                  setChangeReason('ariza');
+                  setChangeNote('');
+                  setChangeShowAddVehicle(false);
+                  setChangeNewVehicle({ plate: '', brand: '', model: '', year: '' });
+                  setChangeSaving(false);
+                  setShowVehicleChange(true);
+                }}
+                title="Araç Değiştir"
+                style={{
+                  width: '32px', height: '32px', borderRadius: '6px',
+                  border: '1px solid #e2e8f0', background: '#ffffff',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9'; e.currentTarget.style.color = '#059669'; e.currentTarget.style.borderColor = '#a7f3d0'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+              >
+                <Car size={15} />
+              </button>
+            </>
           ) : r.status === 'BEKLEMEDE' ? (
-            <Button variant="ghost" size="sm" onClick={() => handleDelete(r.id)}>🗑️</Button>
+            <button
+              onClick={() => handleDelete(r.id)}
+              title="Sil"
+              style={{
+                width: '32px', height: '32px', borderRadius: '6px',
+                border: '1px solid #e2e8f0', background: '#ffffff',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.color = '#dc2626'; e.currentTarget.style.borderColor = '#fecaca'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+            >
+              <Trash2 size={15} />
+            </button>
           ) : null}
         </div>
       )
@@ -749,51 +915,102 @@ function RentalsPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.lg, animation: 'fadeIn 0.3s ease' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: theme.typography.h2, fontWeight: 700, color: theme.colors.textPrimary }}>
-            🔑 Rent A Car
-          </h1>
-          <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.small, color: theme.colors.textLight }}>
-            Araç kiralama işlemlerini yönetin
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{
+            width: '44px', height: '44px', borderRadius: '12px',
+            background: 'linear-gradient(135deg, #1e293b, #334155)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: '#ffffff',
+          }}>
+            <Key size={22} />
+          </div>
+          <div>
+            <h1 style={{
+              margin: 0, fontSize: '22px', fontWeight: 700,
+              color: '#0f172a', letterSpacing: '-0.01em',
+            }}>
+              Rent A Car
+            </h1>
+            <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#64748b' }}>
+              Araç kiralama işlemlerini yönetin
+            </p>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: theme.spacing.sm }}>
-          <Button variant="outline" onClick={() => setShowVehicleForm(true)}>➕ Araç Ekle</Button>
-          <Button variant="primary" onClick={() => {
-            const available = vehicles.filter(v =>
-              v.status === 'MÜSAİT' &&
-              (!v.activeMaintenanceStatuses || v.activeMaintenanceStatuses.length === 0)
-            );
-            if (available.length === 0) {
-              setReservationConfirm(true);
-            } else {
-              setForm({ ...form, status: 'AKTİF' });
-              setShowForm(true);
-            }
-          }}>➕ Yeni Kiralama</Button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            onClick={() => { pendingChangeRef.current = null; setShowVehicleForm(true); }}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '8px',
+              padding: '10px 20px', borderRadius: '10px',
+              background: '#ffffff', color: '#0f172a',
+              border: '1px solid #e2e8f0', fontSize: '14px', fontWeight: 600,
+              cursor: 'pointer', fontFamily: "'Inter', sans-serif",
+              transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.borderColor = '#cbd5e1'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Plus size={18} />
+            <span>Araç Ekle</span>
+          </button>
+          <button
+            onClick={() => {
+              const available = vehicles.filter(v =>
+                v.status === 'MÜSAİT' &&
+                (!v.activeMaintenanceStatuses || v.activeMaintenanceStatuses.length === 0)
+              );
+              if (available.length === 0) {
+                setReservationConfirm(true);
+              } else {
+                setForm({ ...form, status: 'AKTİF' });
+                setShowForm(true);
+              }
+            }}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '8px',
+              padding: '10px 20px', borderRadius: '10px',
+              background: '#1e293b', color: '#ffffff',
+              border: 'none', fontSize: '14px', fontWeight: 600,
+              cursor: 'pointer', fontFamily: "'Inter', sans-serif",
+              transition: 'all 0.15s ease',
+              boxShadow: '0 1px 3px 0 rgba(0,0,0,0.12)',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#0f172a'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#1e293b'; e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.12)'; }}
+          >
+            <Plus size={18} />
+            <span>Yeni Kiralama</span>
+          </button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: theme.spacing.sm, borderBottom: `2px solid ${theme.colors.border}` }}>
+      <div style={{ display: 'flex', gap: '4px', borderBottom: '1px solid #e2e8f0', paddingBottom: '0' }}>
         {(['vehicles', 'rentals', 'all'] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
             style={{
-              padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
-              background: 'none',
-              border: 'none',
-              borderBottom: `2px solid ${activeTab === tab ? theme.colors.primary : 'transparent'}`,
-              color: activeTab === tab ? theme.colors.primary : theme.colors.textLight,
-              fontWeight: activeTab === tab ? 600 : 400,
-              cursor: 'pointer',
-              fontSize: theme.typography.body,
-              fontFamily: theme.typography.fontFamily,
-              transition: `all ${theme.transitions.fast}`,
+              padding: '10px 16px', border: 'none',
+              borderBottom: `2px solid ${activeTab === tab ? '#1e293b' : 'transparent'}`,
+              background: 'transparent', cursor: 'pointer',
+              fontSize: '13px', fontWeight: activeTab === tab ? 600 : 400,
+              color: activeTab === tab ? '#0f172a' : '#64748b',
+              transition: 'all 0.15s ease',
+              display: 'flex', alignItems: 'center', gap: '8px',
+              marginBottom: '-1px', fontFamily: "'Inter', sans-serif",
             }}
           >
             {tab === 'vehicles' ? 'Araç Listesi' : tab === 'rentals' ? 'Aktif Kiralamalar' : 'Tüm Kiralamalar'}
+            <span style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              minWidth: '20px', height: '20px', borderRadius: '10px',
+              background: activeTab === tab ? '#1e293b' : '#f1f5f9',
+              color: activeTab === tab ? '#ffffff' : '#64748b',
+              fontSize: '11px', fontWeight: 600, padding: '0 6px',
+            }}>
+              {tab === 'vehicles' ? vehicles.length : tab === 'rentals' ? rentals.filter(r => r.status === 'AKTİF').length : rentals.length}
+            </span>
           </button>
         ))}
       </div>
@@ -870,8 +1087,8 @@ function RentalsPage() {
           )}
           <Input label="Başlangıç *" type="date" value={form.startDate} onChange={(e) => setForm({...form, startDate: e.target.value})} />
           <Input label="Bitiş *" type="date" value={form.endDate} onChange={(e) => setForm({...form, endDate: e.target.value})} />
-          <Input label="Günlük Ücret" value={form.dailyPrice} onChange={(e) => setForm({...form, dailyPrice: e.target.value})} />
-          <Input label="Toplam Ücret" value={form.totalPrice} onChange={(e) => setForm({...form, totalPrice: e.target.value})} />
+          <Input label="Günlük Ücret" value={form.dailyPrice} onChange={(e) => setForm({...form, dailyPrice: formatNumberInput(e.target.value)})} />
+          <Input label="Toplam Ücret" value={form.totalPrice} onChange={(e) => setForm({...form, totalPrice: formatNumberInput(e.target.value)})} />
         </div>
       </Modal>
 
@@ -986,8 +1203,8 @@ function RentalsPage() {
               padding: theme.spacing.md, background: theme.colors.surface,
               borderRadius: theme.borderRadius.md, border: `1px solid ${theme.colors.border}`
             }}>
-              <div style={{ fontSize: theme.typography.small, fontWeight: 600, color: theme.colors.textSecondary, marginBottom: theme.spacing.sm }}>
-                📋 Mevcut Kiralama Bilgileri
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: theme.spacing.sm, display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em' }}>
+                MEVCUT KİRALAMA BİLGİLERİ
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: theme.spacing.sm, fontSize: theme.typography.small }}>
                 <div><strong>Müşteri:</strong> {editingRental.customerName}</div>
@@ -1003,12 +1220,12 @@ function RentalsPage() {
               padding: theme.spacing.md, background: theme.colors.surface,
               borderRadius: theme.borderRadius.md, border: `1px solid ${theme.colors.border}`
             }}>
-              <div style={{ fontSize: theme.typography.small, fontWeight: 600, color: theme.colors.textSecondary, marginBottom: theme.spacing.sm }}>
-                ✏️ Güncelleme Yap
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: theme.spacing.sm, display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em' }}>
+                <Pencil size={13} /> GÜNCELLEME YAP
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: theme.spacing.md }}>
                 <Input label="Yeni Bitiş Tarihi" type="date" value={editingRental.endDate} onChange={(e) => setEditingRental({...editingRental, endDate: e.target.value})} />
-                <Input label="Yeni Toplam Ücret" value={editingRental.totalPrice?.toString() || ''} onChange={(e) => setEditingRental({...editingRental, totalPrice: Number(e.target.value.replace(/\D/g, '')) || 0})} />
+                <Input label="Yeni Toplam Ücret" value={editingRental.totalPrice?.toString() || ''} onChange={(e) => setEditingRental({...editingRental, totalPrice: Number(formatNumberInput(e.target.value).replace(/\D/g, '')) || 0})} />
                 <PhoneInput label="Telefon" value={editingRental.phone || ''} onChange={(v) => setEditingRental({...editingRental, phone: v})} placeholder="5XX XXX XX XX" />
                 <div>
                   <Input label="E-posta" type="email" value={editingRental.email || ''} onChange={(e) => {
@@ -1020,7 +1237,7 @@ function RentalsPage() {
                     }
                     setEditingRental({...editingRental, email: formatEmail(raw)});
                   }} placeholder="ornek@mail.com" />
-                  {emailWarning && <div style={{ marginTop: '4px', fontSize: theme.typography.xs, color: theme.colors.danger }}>⚠️ {emailWarning}</div>}
+                  {emailWarning && <div style={{ marginTop: '4px', fontSize: '12px', color: '#dc2626', display: 'flex', alignItems: 'center', gap: '4px' }}><AlertTriangle size={12} /> {emailWarning}</div>}
                 </div>
                 <div>
                   <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
@@ -1069,10 +1286,10 @@ function RentalsPage() {
       </Modal>
 
       {/* Add Vehicle Modal */}
-      <Modal isOpen={showVehicleForm} onClose={() => setShowVehicleForm(false)} title="Yeni Araç Ekle"
+      <Modal isOpen={showVehicleForm} onClose={() => { pendingChangeRef.current = null; setShowVehicleForm(false); }} title="Yeni Araç Ekle"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setShowVehicleForm(false)}>İptal</Button>
+            <Button variant="ghost" onClick={() => { pendingChangeRef.current = null; setShowVehicleForm(false); }}>İptal</Button>
             <Button variant="primary" onClick={handleAddVehicle}>Kaydet</Button>
           </>
         }>
@@ -1128,7 +1345,7 @@ function RentalsPage() {
               <option value="ELEKTRİK">Elektrik</option>
             </select>
           </div>
-          <Input label="Km" value={vehicleForm.km} onChange={(e) => setVehicleForm({...vehicleForm, km: e.target.value.replace(/\D/g, '')})} />
+          <Input label="Km" value={vehicleForm.km} onChange={(e) => setVehicleForm({...vehicleForm, km: formatNumberInput(e.target.value)})} />
           <div style={{ marginBottom: theme.spacing.md }}>
             <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>Özmal mı?</label>
             <select value={vehicleForm.isOzmal} onChange={(e) => setVehicleForm({...vehicleForm, isOzmal: e.target.value})} style={{
@@ -1140,10 +1357,27 @@ function RentalsPage() {
               <option value="no">Hayır</option>
             </select>
           </div>
-          <Input label="Sahibi" value={vehicleForm.ownerName} onChange={(e) => setVehicleForm({...vehicleForm, ownerName: e.target.value.toUpperCase()})} />
+          {vehicleForm.isOzmal !== 'yes' && (
+            <Input label="Sahibi" value={vehicleForm.ownerName} onChange={(e) => setVehicleForm({...vehicleForm, ownerName: e.target.value.toUpperCase()})} />
+          )}
           <Input label="Şasi No (VIN)" value={vehicleForm.vin} onChange={(e) => setVehicleForm({...vehicleForm, vin: e.target.value.toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, '').slice(0, 17)})} maxLength={17} />
           {vehicleForm.isOzmal === 'yes' && (
-            <Input label="Sigorta Başlangıç" type="date" value={vehicleForm.insuranceStartDate} onChange={(e) => setVehicleForm({...vehicleForm, insuranceStartDate: e.target.value})} />
+            <Input label="Sigorta Bitiş Tarihi" type="date" value={vehicleForm.insuranceStartDate} onChange={(e) => setVehicleForm({...vehicleForm, insuranceStartDate: e.target.value})} />
+          )}
+          <div style={{ marginBottom: theme.spacing.md }}>
+            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>Kasko var mı?</label>
+            <select value={vehicleForm.hasCasco} onChange={(e) => setVehicleForm({...vehicleForm, hasCasco: e.target.value})} style={{
+              width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`, border: `1px solid ${theme.colors.border}`,
+              borderRadius: theme.borderRadius.md, fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+              color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground, outline: 'none', boxSizing: 'border-box',
+            }}>
+              <option value="">Seçiniz</option>
+              <option value="yes">Evet</option>
+              <option value="no">Hayır</option>
+            </select>
+          </div>
+          {vehicleForm.hasCasco === 'yes' && (
+            <Input label="Kasko Bitiş Tarihi" type="date" value={vehicleForm.cascoEndDate} onChange={(e) => setVehicleForm({...vehicleForm, cascoEndDate: e.target.value})} />
           )}
         </div>
       </Modal>
@@ -1209,7 +1443,7 @@ function RentalsPage() {
                 <option value="ELEKTRİK">Elektrik</option>
               </select>
             </div>
-            <Input label="Km" value={editingVehicle.km?.toString() || ''} onChange={(e) => setEditingVehicle({...editingVehicle, km: e.target.value.replace(/\D/g, '')})} />
+            <Input label="Km" value={editingVehicle.km?.toString() || ''} onChange={(e) => setEditingVehicle({...editingVehicle, km: formatNumberInput(e.target.value)})} />
             <div style={{ marginBottom: theme.spacing.md }}>
               <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>Özmal mı?</label>
               <select value={editingVehicle.isOzmal || 'no'} onChange={(e) => setEditingVehicle({...editingVehicle, isOzmal: e.target.value})} style={{
@@ -1221,10 +1455,27 @@ function RentalsPage() {
                 <option value="no">Hayır</option>
               </select>
             </div>
-            <Input label="Sahibi" value={editingVehicle.ownerName || ''} onChange={(e) => setEditingVehicle({...editingVehicle, ownerName: e.target.value.toUpperCase()})} />
+            {(editingVehicle.isOzmal || 'no') !== 'yes' && (
+              <Input label="Sahibi" value={editingVehicle.ownerName || ''} onChange={(e) => setEditingVehicle({...editingVehicle, ownerName: e.target.value.toUpperCase()})} />
+            )}
             <Input label="Şasi No (VIN)" value={editingVehicle.vin || ''} onChange={(e) => setEditingVehicle({...editingVehicle, vin: e.target.value.toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, '').slice(0, 17)})} maxLength={17} />
             {(editingVehicle.isOzmal || 'no') === 'yes' && (
-              <Input label="Sigorta Başlangıç" type="date" value={editingVehicle.insuranceStartDate || ''} onChange={(e) => setEditingVehicle({...editingVehicle, insuranceStartDate: e.target.value})} />
+              <Input label="Sigorta Bitiş Tarihi" type="date" value={editingVehicle.insuranceStartDate || ''} onChange={(e) => setEditingVehicle({...editingVehicle, insuranceStartDate: e.target.value})} />
+            )}
+            <div style={{ marginBottom: theme.spacing.md }}>
+              <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>Kasko var mı?</label>
+              <select value={editingVehicle.hasCasco || ''} onChange={(e) => setEditingVehicle({...editingVehicle, hasCasco: e.target.value})} style={{
+                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`, border: `1px solid ${theme.colors.border}`,
+                borderRadius: theme.borderRadius.md, fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground, outline: 'none', boxSizing: 'border-box',
+              }}>
+                <option value="">Seçiniz</option>
+                <option value="yes">Evet</option>
+                <option value="no">Hayır</option>
+              </select>
+            </div>
+            {(editingVehicle.hasCasco || '') === 'yes' && (
+              <Input label="Kasko Bitiş Tarihi" type="date" value={editingVehicle.cascoEndDate || ''} onChange={(e) => setEditingVehicle({...editingVehicle, cascoEndDate: e.target.value})} />
             )}
           </div>
         )}
@@ -1246,10 +1497,15 @@ function RentalsPage() {
               <div><strong>Durum:</strong> {STATUS_LABELS[showInfoModal.status] || showInfoModal.status}</div>
               {showInfoModal.km != null && <div><strong>Km:</strong> {showInfoModal.km}</div>}
               {showInfoModal.vin && <div><strong>Şasi No:</strong> {showInfoModal.vin}</div>}
+              <div><strong>Özmal:</strong> {showInfoModal.isOzmal === 'yes' ? 'Evet' : 'Hayır'}</div>
+              {showInfoModal.isOzmal !== 'yes' && showInfoModal.ownerName ? <div><strong>Sahibi:</strong> {showInfoModal.ownerName}</div> : null}
+              <div><strong>Sigorta Bitiş:</strong> {formatDateDDMMYYYY(showInfoModal.insuranceStartDate)}{remainingDaysBadge(showInfoModal.insuranceStartDate)}</div>
+              <div><strong>Kasko:</strong> {showInfoModal.hasCasco === 'yes' ? 'Var' : showInfoModal.hasCasco === 'no' ? 'Yok' : '—'}</div>
+              {showInfoModal.isOzmal === 'yes' && showInfoModal.hasCasco === 'yes' ? <div><strong>Kasko Bitiş:</strong> {formatDateDDMMYYYY(showInfoModal.cascoEndDate)}{remainingDaysBadge(showInfoModal.cascoEndDate)}</div> : null}
             </div>
 
-            <h4 style={{ margin: `0 0 ${theme.spacing.sm}`, fontSize: theme.typography.h4, fontWeight: 600, color: theme.colors.textPrimary }}>
-              🛠 Araç Bakım & Arıza Geçmişi
+            <h4 style={{ margin: `0 0 ${theme.spacing.sm}`, fontSize: '15px', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Wrench size={16} /> Araç Bakım & Arıza Geçmişi
             </h4>
             {logsLoading ? (
               <p style={{ color: theme.colors.textLight, fontSize: theme.typography.small }}>Yükleniyor...</p>
@@ -1308,19 +1564,23 @@ function RentalsPage() {
                             display: 'flex', alignItems: 'center', gap: '4px',
                           }}
                         >
-                          ✓ Tamamla
+                          <CheckCircle size={13} /> Tamamla
                         </button>
                       )}
                     </div>
                     <p style={{ margin: `${theme.spacing.xs} 0`, fontSize: theme.typography.small, color: theme.colors.textPrimary, whiteSpace: 'pre-wrap' }}>
                       {log.description}
                     </p>
-                    <div style={{ display: 'flex', gap: theme.spacing.md, fontSize: theme.typography.xs, color: theme.colors.textSecondary }}>
+                    <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: '#64748b' }}>
                       {log.estimatedReturnDate && (
-                        <span>📅 Dönüş: {new Date(log.estimatedReturnDate).toLocaleDateString('tr-TR')}</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <Calendar size={12} /> Dönüş: {new Date(log.estimatedReturnDate).toLocaleDateString('tr-TR')}
+                        </span>
                       )}
                       {log.cost && (
-                        <span>💰 Maliyet: {Number(log.cost).toLocaleString('tr-TR')} ₺</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <span>₺</span> Maliyet: {Number(log.cost).toLocaleString('tr-TR')} ₺
+                        </span>
                       )}
                     </div>
                   </div>
@@ -1371,10 +1631,90 @@ function RentalsPage() {
             onChange={(e) => setStatusNoteModal({ ...statusNoteModal, estimatedReturnDate: e.target.value })}
           />
           <Input label="Maliyet (₺)" value={statusNoteModal.cost}
-            onChange={(e) => setStatusNoteModal({ ...statusNoteModal, cost: e.target.value.replace(/\D/g, '') })}
+            onChange={(e) => setStatusNoteModal({ ...statusNoteModal, cost: formatNumberInput(e.target.value) })}
             placeholder="Maliyet girin"
           />
         </div>
+      </Modal>
+
+      {/* Vehicle Change Modal */}
+      <Modal
+        isOpen={showVehicleChange}
+        onClose={() => { setShowVehicleChange(false); setVehicleChangeRental(null); }}
+        title="Araç Değiştir"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => { setShowVehicleChange(false); setVehicleChangeRental(null); }}>İptal</Button>
+            <Button variant="primary" onClick={handleVehicleChange} disabled={changeSaving || (!changeNewVehicleId && !changeShowAddVehicle)}>
+              {changeSaving ? 'Kaydediliyor...' : 'Değiştir'}
+            </Button>
+          </>
+        }
+      >
+        {vehicleChangeRental && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.md }}>
+            <div style={{ padding: theme.spacing.md, background: theme.colors.surface, borderRadius: theme.borderRadius.md, border: `1px solid ${theme.colors.border}` }}>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: theme.spacing.sm, letterSpacing: '0.04em' }}>
+                MEVCUT ARAÇ
+              </div>
+              <div style={{ fontSize: theme.typography.body, color: theme.colors.textPrimary }}>
+                <strong>{vehicleChangeRental.vehiclePlate}</strong> — {vehicleChangeRental.vehicleInfo || ''}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: theme.spacing.md }}>
+              <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
+                Değişim Sebebi *
+              </label>
+              <select value={changeReason} onChange={(e) => setChangeReason(e.target.value)} style={{
+                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`, border: `1px solid ${theme.colors.border}`,
+                borderRadius: theme.borderRadius.md, fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground, outline: 'none', boxSizing: 'border-box',
+              }}>
+                <option value="ariza">Araç Arızası</option>
+                <option value="kaza">Kaza</option>
+                <option value="memnuniyetsizlik">Müşteri Memnuniyetsizliği</option>
+              </select>
+              <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.xs, color: theme.colors.textLight }}>
+                {changeReason === 'kaza' || changeReason === 'ariza'
+                  ? 'Eski araç bakım durumuna alınacaktır.'
+                  : 'Eski araç müsait duruma alınacaktır.'}
+              </p>
+            </div>
+
+            {!changeShowAddVehicle ? (
+              <div style={{ marginBottom: theme.spacing.md }}>
+                <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
+                  Yeni Araç *
+                </label>
+                <select value={changeNewVehicleId} onChange={(e) => setChangeNewVehicleId(e.target.value)} style={{
+                  width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`, border: `1px solid ${theme.colors.border}`,
+                  borderRadius: theme.borderRadius.md, fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+                  color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground, outline: 'none', boxSizing: 'border-box',
+                }}>
+                  <option value="">Seçiniz</option>
+                  {vehicles.filter((v: any) => v.status === 'MÜSAİT' && v.id !== vehicleChangeRental.vehicleId).map((v: any) => (
+                    <option key={v.id} value={v.id}>{v.plate} — {v.brand} {v.model}</option>
+                  ))}
+                </select>
+                <button onClick={() => {
+                  pendingChangeRef.current = { rentalId: vehicleChangeRental.id, reason: changeReason, note: changeNote };
+                  setShowVehicleChange(false);
+                  setActiveTab('vehicles');
+                  setShowVehicleForm(true);
+                }} style={{
+                  marginTop: theme.spacing.sm, padding: 0, border: 'none', background: 'none',
+                  color: '#3b82f6', fontSize: '13px', fontWeight: 500,
+                  cursor: 'pointer', fontFamily: "'Inter', sans-serif", textDecoration: 'underline',
+                }}>
+                  + Listede yok, yeni araç ekle
+                </button>
+              </div>
+            ) : null}
+
+            <Input label="Açıklama (isteğe bağlı)" value={changeNote} onChange={(e) => setChangeNote(e.target.value)} placeholder="Değişim sebebi hakkında not..." />
+          </div>
+        )}
       </Modal>
 
       {/* Confirm & Alert Modals */}

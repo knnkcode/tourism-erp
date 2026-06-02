@@ -67,5 +67,7 @@ export interface Vehicle {
   km: number;
   isNewKm?: string;
   insuranceStartDate?: string;
+  hasCasco?: string;
+  cascoEndDate?: string;
   vin?: string;
 }

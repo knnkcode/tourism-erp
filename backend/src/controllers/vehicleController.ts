@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { mockVehicles, mockDrivers, mockTours, mockRentals, mockMaintenanceLogs, saveVehicles } from '../data/mockData';
+import { mockVehicles, mockDrivers, mockTours, mockRentals, mockMaintenanceLogs, saveVehicles, saveMaintenanceLogs } from '../data/mockData';
+import { getNextId, reseedCounter } from '../data/storage';
 import type { Vehicle, VehicleMaintenanceLog } from '../types';
 import { logActivity } from '../data/activityLog';
 
@@ -162,7 +163,7 @@ export const recalculateVehicleStatuses = (): void => {
       l.vehicleId === v.id && !l.completed
     );
     if (hasActiveLog) return;
-    if (v.status === 'PASIF') return;
+    if (v.status === 'PASIF' || v.status === 'BAKIMDA') return;
     const isBusy = mockTours.some((t: any) =>
       t.vehicleId === v.id &&
       t.status === 'AKTİF' &&
@@ -216,7 +217,7 @@ export const getVehicleStatistics = (req: Request, res: Response): void => {
 };
 export const addVehicle = (req: Request, res: Response): void => {
   try {
-    const { plate, brand, model, vehicleType, segment, fuelType, year, status, insuranceCost, cascoCost, mtvCost, maintenanceCost, ownerName, driverName, driverId, isOzmal, km, insuranceStartDate, vin } = req.body;
+    const { plate, brand, model, vehicleType, segment, fuelType, year, status, insuranceCost, cascoCost, mtvCost, maintenanceCost, ownerName, driverName, driverId, isOzmal, km, insuranceStartDate, hasCasco, cascoEndDate, vin } = req.body;
     
     console.log(`[addVehicle] received: plate="${plate}" brand="${brand}" model="${model}" vehicleType="${vehicleType}"`);
 
@@ -227,7 +228,8 @@ export const addVehicle = (req: Request, res: Response): void => {
         return;
       }
     }
-    const nextId = mockVehicles.length > 0 ? Math.max(...mockVehicles.map(v => v.id)) + 1 : 1;
+    reseedCounter('vehicleId', Math.max(...mockVehicles.map(v => v.id), 0));
+    const nextId = getNextId('vehicleId');
     const newVehicle: Vehicle = {
       id: nextId,
       plate: plate || '',
@@ -248,6 +250,8 @@ export const addVehicle = (req: Request, res: Response): void => {
       isOzmal: isOzmal || '',
       km: km || 0,
       insuranceStartDate: insuranceStartDate || '',
+      hasCasco: hasCasco || '',
+      cascoEndDate: cascoEndDate || '',
       vin: vin || ''
     };
     
@@ -279,6 +283,8 @@ export const updateVehicle = (req: Request, res: Response): void => {
     }
     
     const currentVehicle = mockVehicles[index];
+    console.log('>>> UPDATE VEHICLE BODY:', JSON.stringify(req.body));
+    console.log('>>> UPDATE VEHICLE hasCasco:', req.body.hasCasco, 'cascoEndDate:', req.body.cascoEndDate);
     const oldState = {
       vehicleType: currentVehicle.vehicleType,
       driverId: currentVehicle.driverId,
@@ -366,6 +372,8 @@ export const updateVehicle = (req: Request, res: Response): void => {
       isOzmal: isOzmal !== undefined ? isOzmal : currentVehicle.isOzmal,
       km: km !== undefined ? Number(km) : currentVehicle.km,
       insuranceStartDate: req.body.insuranceStartDate !== undefined ? req.body.insuranceStartDate : currentVehicle.insuranceStartDate,
+      hasCasco: req.body.hasCasco !== undefined ? req.body.hasCasco : currentVehicle.hasCasco,
+      cascoEndDate: req.body.cascoEndDate !== undefined ? req.body.cascoEndDate : currentVehicle.cascoEndDate,
       vin: req.body.vin !== undefined ? req.body.vin : currentVehicle.vin,
       expenses: expenses
     };
@@ -417,10 +425,41 @@ export const deleteVehicle = (req: Request, res: Response): void => {
       });
       return;
     }
-    
+
+    // Check for active rentals
+    const activeRentals = mockRentals.filter((r: any) => r.vehicleId === id && r.status === 'AKTİF');
+    if (activeRentals.length > 0) {
+      res.status(409).json({
+        success: false,
+        message: `Bu araç için ${activeRentals.length} adet aktif kiralama bulunuyor. Önce kiralamaları kapatın.`
+      });
+      return;
+    }
+
+    // Check for active tours
+    const activeTours = mockTours.filter((t: any) => t.vehicleId === id && t.status === 'AKTİF');
+    if (activeTours.length > 0) {
+      res.status(409).json({
+        success: false,
+        message: `Bu araç için ${activeTours.length} adet aktif tur bulunuyor. Önce turları kapatın.`
+      });
+      return;
+    }
+
     const deletedVehicle = mockVehicles[index];
     mockVehicles.splice(index, 1);
     saveVehicles();
+
+    // Cascade delete: remove all maintenance logs for this vehicle
+    const logsToRemove = mockMaintenanceLogs.filter((l: any) => l.vehicleId === id);
+    if (logsToRemove.length > 0) {
+      logsToRemove.forEach((l: any) => {
+        const logIdx = mockMaintenanceLogs.indexOf(l);
+        if (logIdx !== -1) mockMaintenanceLogs.splice(logIdx, 1);
+      });
+      saveMaintenanceLogs();
+    }
+
     logActivity(req, 'delete', 'vehicle', id, `${(req as any).user?.name || 'Bilinmeyen'} tarafından ${deletedVehicle.plate} plakalı araç silindi`, { deleted: { plate: deletedVehicle.plate, brand: deletedVehicle.brand, model: deletedVehicle.model } });
     res.json({ success: true, message: 'Araç silindi' });
   } catch (error) {

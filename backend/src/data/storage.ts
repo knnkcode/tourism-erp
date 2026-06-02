@@ -29,7 +29,7 @@ export function loadFromFile<T>(key: string, fallback: T[]): T[] {
 
 export function saveToFile(key: string, data: unknown[]): void {
   ensureDir();
-  let allData: Record<string, unknown[]> = {};
+  let allData: Record<string, unknown> = {};
   try {
     if (fs.existsSync(DB_PATH)) {
       allData = JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
@@ -41,4 +41,49 @@ export function saveToFile(key: string, data: unknown[]): void {
   } catch (err) {
     console.error('❌ db.json yazılamadı:', err);
   }
+}
+
+let idCounters: Record<string, number> = {};
+
+export function initCounters(): void {
+  ensureDir();
+  if (fs.existsSync(DB_PATH)) {
+    try {
+      const raw = fs.readFileSync(DB_PATH, 'utf-8');
+      const data = JSON.parse(raw);
+      if (data._counters && typeof data._counters === 'object') {
+        idCounters = { ...data._counters };
+      }
+    } catch {}
+  }
+}
+
+export function getNextId(counterKey: string): number {
+  if (!(counterKey in idCounters)) {
+    idCounters[counterKey] = 0;
+  }
+  idCounters[counterKey]++;
+  persistCounters();
+  return idCounters[counterKey];
+}
+
+function persistCounters(): void {
+  try {
+    if (!fs.existsSync(DB_PATH)) return;
+    const raw = fs.readFileSync(DB_PATH, 'utf-8');
+    const data = JSON.parse(raw);
+    data._counters = { ...idCounters };
+    fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
+  } catch {}
+}
+
+export function reseedCounter(counterKey: string, min: number): void {
+  if (!(counterKey in idCounters) || idCounters[counterKey] < min) {
+    idCounters[counterKey] = min;
+    persistCounters();
+  }
+}
+
+export function getCounterValues(): Record<string, number> {
+  return { ...idCounters };
 }

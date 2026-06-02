@@ -6,22 +6,37 @@ interface CardProps {
   style?: React.CSSProperties; padding?: 'sm' | 'md' | 'lg'; noPadding?: boolean; shadow?: 'sm' | 'md' | 'lg' | 'xl' | 'none';
 }
 
+const PADDINGS: Record<string, string> = { sm: '12px', md: '16px', lg: '24px' };
+const SHADOWS: Record<string, string> = {
+  sm: '0 1px 2px 0 rgba(0,0,0,0.04)',
+  md: '0 4px 6px -1px rgba(0,0,0,0.06)',
+  lg: '0 10px 15px -3px rgba(0,0,0,0.08)',
+  xl: '0 20px 25px -5px rgba(0,0,0,0.1)',
+  none: 'none',
+};
+
 const Card: React.FC<CardProps> = ({ children, title, subtitle, extra, style, padding = 'md', noPadding = false, shadow = 'none' }) => {
-  const getPadding = (): string => { switch (padding) { case 'sm': return theme.spacing.sm; case 'lg': return theme.spacing.lg; default: return theme.spacing.md; } };
-  const getShadow = (): string => { switch (shadow) { case 'sm': return theme.shadows.sm; case 'md': return theme.shadows.md; case 'lg': return theme.shadows.lg; case 'xl': return theme.shadows.xl; case 'none': return 'none'; default: return theme.shadows.md; } };
   return (
-    <div style={{ backgroundColor: theme.colors.cardBackground, borderRadius: theme.borderRadius.lg, boxShadow: getShadow(), border: `1px solid ${theme.colors.border}`, overflow: 'hidden', ...style }}>
+    <div style={{
+      backgroundColor: '#ffffff', borderRadius: '10px',
+      boxShadow: SHADOWS[shadow] || '0 1px 3px 0 rgba(0,0,0,0.04)',
+      border: '1px solid #e2e8f0', overflow: 'hidden', ...style,
+    }}>
       {(title || extra) && (
-        <div style={{ padding: `${theme.spacing.md} ${theme.spacing.lg}`, borderBottom: `1px solid ${theme.colors.borderLight}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{
+          padding: '14px 20px', borderBottom: '1px solid #f1f5f9',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        }}>
           <div>
-            {title && <h3 style={{ margin: 0, fontSize: theme.typography.h3, fontWeight: 600, color: theme.colors.textPrimary }}>{title}</h3>}
-            {subtitle && <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.small, color: theme.colors.textLight }}>{subtitle}</p>}
+            {title && <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#0f172a' }}>{title}</h3>}
+            {subtitle && <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>{subtitle}</p>}
           </div>
           {extra && <div>{extra}</div>}
         </div>
       )}
-      <div style={{ padding: noPadding ? 0 : getPadding() }}>{children}</div>
+      <div style={{ padding: noPadding ? 0 : (PADDINGS[padding] || '16px') }}>{children}</div>
     </div>
   );
 };
+
 export default Card;

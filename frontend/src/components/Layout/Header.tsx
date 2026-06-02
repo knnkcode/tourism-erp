@@ -11,17 +11,16 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ title, subtitle, onMenuClick, extra }) => {
   return (
     <header style={{
-      padding: `${theme.spacing.md} ${theme.spacing.lg}`,
-      backgroundColor: theme.colors.cardBackground,
-      borderBottom: `1px solid ${theme.colors.borderLight}`,
+      padding: `16px 24px`,
+      backgroundColor: '#ffffff',
+      borderBottom: '1px solid #f1f5f9',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: theme.spacing.md,
+      gap: '16px',
       position: 'sticky',
       top: 0,
-      zIndex: theme.zIndex.sticky,
-      boxShadow: theme.shadows.sm,
+      zIndex: 40,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: theme.spacing.md }}>
         {onMenuClick && (

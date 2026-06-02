@@ -1,11 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Car, CircleCheck, UserCog, Route, Truck, AlertTriangle, Gauge, ArrowRight } from 'lucide-react';
 import api from '../services/api';
 import { theme } from '../theme';
-import StatCard from '../components/ui/StatCard';
 import Card from '../components/ui/Card';
-import Button from '../components/ui/Button';
 import StatusBadge from '../components/ui/StatusBadge';
+
+interface StatCardData {
+  title: string;
+  value: number;
+  icon: React.ReactNode;
+  color: string;
+  bgColor: string;
+  path: string;
+}
+
+interface SummaryItem {
+  label: string;
+  value: number;
+  color: string;
+  path: string;
+}
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -34,152 +49,158 @@ function Dashboard() {
   const activeTours = tours.filter((t: any) => t.status === 'AKTİF');
   const ozmalVehicles = vehicles.filter((v: any) => v.isOzmal === 'yes');
 
+  const statCards: StatCardData[] = [
+    { title: 'Turdaki Araçlar', value: vehiclesOnTour.length, icon: <Car size={20} />, color: '#d97706', bgColor: '#fef3c7', path: '/vehicles' },
+    { title: 'Müsait Araçlar', value: availableVehicles.length, icon: <CircleCheck size={20} />, color: '#059669', bgColor: '#d1fae5', path: '/vehicles' },
+    { title: 'Müsait Şoförler', value: availableDrivers.length, icon: <UserCog size={20} />, color: '#3b82f6', bgColor: '#dbeafe', path: '/drivers' },
+    { title: 'Aktif Turlar', value: activeTours.length, icon: <Route size={20} />, color: '#0284c7', bgColor: '#e0f2fe', path: '/active-tours' },
+  ];
+
+  const summaryItems: SummaryItem[] = [
+    { label: 'Toplam Araç', value: vehicles.length, color: theme.colors.primary, path: '/vehicles' },
+    { label: 'Toplam Şoför', value: drivers.length, color: theme.colors.info, path: '/drivers' },
+    { label: 'Aktif Tur', value: activeTours.length, color: theme.colors.success, path: '/active-tours' },
+    { label: 'Özmal Araç', value: ozmalVehicles.length, color: theme.colors.warning, path: '/vehicles' },
+    { label: 'Kirada Araç', value: vehiclesOnTour.length, color: theme.colors.danger, path: '/vehicles' },
+    { label: 'Müsait Araç', value: availableVehicles.length, color: theme.colors.success, path: '/vehicles' },
+  ];
+
   if (loading) {
     return (
       <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '60vh',
-        gap: theme.spacing.lg,
+        display: 'flex', flexDirection: 'column', alignItems: 'center',
+        justifyContent: 'center', height: '60vh', gap: '16px',
       }}>
         <div style={{
-          width: '40px',
-          height: '40px',
-          border: `3px solid ${theme.colors.border}`,
-          borderTopColor: theme.colors.primary,
+          width: '36px', height: '36px',
+          border: '3px solid #e2e8f0',
+          borderTopColor: '#3b82f6',
           borderRadius: '50%',
           animation: 'spin 0.8s linear infinite',
         }} />
-        <p style={{ color: theme.colors.textLight, fontSize: theme.typography.body }}>Yükleniyor...</p>
+        <p style={{ color: '#64748b', fontSize: '14px', margin: 0 }}>Yükleniyor...</p>
       </div>
     );
   }
 
   return (
     <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing.xl,
-      maxWidth: '1400px',
-      margin: '0 auto',
+      display: 'flex', flexDirection: 'column', gap: '24px',
+      maxWidth: '1400px', margin: '0 auto',
       animation: 'fadeIn 0.4s ease',
     }}>
-      {/* Header */}
-      <div style={{
-        background: `linear-gradient(135deg, ${theme.colors.primary} 0%, ${theme.colors.primaryDark} 50%, #1e40af 100%)`,
-        borderRadius: theme.borderRadius.xl,
-        padding: `${theme.spacing.xl} ${theme.spacing.xxl}`,
-        color: theme.colors.white,
-        boxShadow: `0 8px 32px ${theme.colors.primary}30`,
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          position: 'absolute',
-          top: '-30px',
-          right: '-30px',
-          width: '200px',
-          height: '200px',
-          borderRadius: '50%',
-          background: 'rgba(255,255,255,0.05)',
-        }} />
-        <div style={{
-          position: 'absolute',
-          bottom: '-50px',
-          left: '-20px',
-          width: '150px',
-          height: '150px',
-          borderRadius: '50%',
-          background: 'rgba(255,255,255,0.03)',
-        }} />
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <h1 style={{
-            margin: 0,
-            fontSize: '28px',
-            fontWeight: 700,
-            marginBottom: theme.spacing.xs,
-          }}>
-            📊 Dashboard
-          </h1>
-          <p style={{
-            margin: 0,
-            opacity: 0.9,
-            fontSize: theme.typography.body,
-            fontWeight: 400,
-          }}>
-            Filo durumunu ve şoför bilgilerini anlık takip edin
-          </p>
-        </div>
+      {/* Page Header */}
+      <div>
+        <h1 style={{
+          margin: 0, fontSize: '22px', fontWeight: 700,
+          color: '#0f172a', letterSpacing: '-0.01em',
+        }}>
+          Hızlı Bakış
+        </h1>
+        <p style={{
+          margin: '4px 0 0', fontSize: '14px', color: '#64748b',
+        }}>
+          Operasyon özeti ve anlık durum bilgileri
+        </p>
       </div>
 
-      {/* Stat Cards */}
+      {/* KPI Cards */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-        gap: theme.spacing.lg,
+        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+        gap: '16px',
       }}>
-        <StatCard
-          title="Turdaki Araçlar"
-          value={vehiclesOnTour.length}
-          icon="🚐"
-          color="warning"
-          onClick={() => navigate('/vehicles')}
-        />
-        <StatCard
-          title="Müsait Araçlar"
-          value={availableVehicles.length}
-          icon="✅"
-          color="success"
-          onClick={() => navigate('/vehicles')}
-        />
-        <StatCard
-          title="Müsait Şoförler"
-          value={availableDrivers.length}
-          icon="👨‍✈️"
-          color="primary"
-          onClick={() => navigate('/drivers')}
-        />
-        <StatCard
-          title="Aktif Turlar"
-          value={activeTours.length}
-          icon="🌍"
-          color="info"
-          onClick={() => navigate('/active-tours')}
-        />
+        {statCards.map((card, idx) => (
+          <div
+            key={idx}
+            onClick={() => navigate(card.path)}
+            style={{
+              background: '#ffffff',
+              borderRadius: '10px',
+              border: '1px solid #e2e8f0',
+              padding: '20px',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              boxShadow: '0 1px 3px 0 rgba(0,0,0,0.04)',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.boxShadow = '0 4px 12px 0 rgba(0,0,0,0.08)';
+              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.borderColor = '#cbd5e1';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.boxShadow = '0 1px 3px 0 rgba(0,0,0,0.04)';
+              e.currentTarget.style.transform = 'none';
+              e.currentTarget.style.borderColor = '#e2e8f0';
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+              <div style={{
+                width: '40px', height: '40px', borderRadius: '10px',
+                background: card.bgColor, color: card.color,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}>
+                {card.icon}
+              </div>
+              <div style={{
+                fontSize: '12px', color: '#94a3b8', fontWeight: 500,
+                display: 'flex', alignItems: 'center', gap: '4px',
+              }}>
+                <span>Ayrıntı</span>
+                <ArrowRight size={12} />
+              </div>
+            </div>
+            <p style={{
+              margin: 0, fontSize: '28px', fontWeight: 700,
+              color: '#0f172a', lineHeight: 1.1, letterSpacing: '-0.02em',
+            }}>
+              {card.value}
+            </p>
+            <p style={{
+              margin: '6px 0 0', fontSize: '13px', fontWeight: 500,
+              color: '#64748b',
+            }}>
+              {card.title}
+            </p>
+          </div>
+        ))}
       </div>
 
       {/* Summary Section */}
-      <Card title="Özet Bilgiler" padding="lg">
+      <Card
+        title="Özet Bilgiler"
+        padding="lg"
+        extra={
+          <div style={{
+            width: '32px', height: '32px', borderRadius: '8px',
+            background: '#f1f5f9', display: 'flex', alignItems: 'center',
+            justifyContent: 'center', color: '#64748b',
+          }}>
+            <Gauge size={16} />
+          </div>
+        }
+      >
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          gap: theme.spacing.md,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+          gap: '12px',
         }}>
-          {[
-            { label: 'Toplam Araç', value: vehicles.length, color: 'primary', path: '/vehicles' },
-            { label: 'Toplam Şoför', value: drivers.length, color: 'info', path: '/drivers' },
-            { label: 'Aktif Tur', value: activeTours.length, color: 'success', path: '/active-tours' },
-            { label: 'Özmal Araç', value: ozmalVehicles.length, color: 'warning', path: '/vehicles' },
-            { label: 'Kirada Araç', value: vehiclesOnTour.length, color: 'danger', path: '/vehicles' },
-            { label: 'Müsait Araç', value: availableVehicles.length, color: 'success', path: '/vehicles' },
-          ].map((item, idx) => (
+          {summaryItems.map((item, idx) => (
             <div
               key={idx}
               style={{
                 textAlign: 'center',
-                padding: theme.spacing.lg,
-                background: `${theme.colors[item.color as keyof typeof theme.colors]}08`,
-                borderRadius: theme.borderRadius.lg,
-                border: `1px solid ${theme.colors[item.color as keyof typeof theme.colors]}20`,
-                transition: `all ${theme.transitions.fast}`,
+                padding: '20px 16px',
+                background: `${item.color}06`,
+                borderRadius: '10px',
+                border: `1px solid ${item.color}15`,
+                transition: 'all 0.2s ease',
                 cursor: 'pointer',
               }}
               onClick={() => navigate(item.path)}
               onMouseEnter={(e) => {
                 e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = theme.shadows.sm;
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.06)';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.transform = 'none';
@@ -187,18 +208,15 @@ function Dashboard() {
               }}
             >
               <div style={{
-                fontSize: '28px',
-                fontWeight: 700,
-                color: theme.colors[item.color as keyof typeof theme.colors],
-                lineHeight: 1.2,
+                fontSize: '24px', fontWeight: 700, color: item.color,
+                lineHeight: 1.2, letterSpacing: '-0.02em',
               }}>
                 {item.value}
               </div>
               <div style={{
-                fontSize: theme.typography.small,
-                color: theme.colors.textLight,
-                marginTop: theme.spacing.xs,
-                fontWeight: 500,
+                fontSize: '12px', color: '#64748b', marginTop: '4px',
+                fontWeight: 500, textTransform: 'uppercase',
+                letterSpacing: '0.04em',
               }}>
                 {item.label}
               </div>
@@ -207,75 +225,67 @@ function Dashboard() {
         </div>
       </Card>
 
-      {/* Recent Activity - Vehicle List */}
+      {/* Vehicle Status List */}
       <Card
         title="Son Araç Durumları"
         extra={
-          <Button
-            variant="outline"
-            size="sm"
+          <button
             onClick={() => navigate('/vehicles')}
+            style={{
+              padding: '6px 14px', fontSize: '13px', fontWeight: 500,
+              color: '#3b82f6', background: '#eff6ff',
+              border: '1px solid #bfdbfe', borderRadius: '8px',
+              cursor: 'pointer', fontFamily: "'Inter', sans-serif",
+              transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#dbeafe'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#eff6ff'; }}
           >
             Tümünü Gör
-          </Button>
+          </button>
         }
       >
         <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: theme.spacing.sm,
-          maxHeight: '300px',
-          overflowY: 'auto',
+          display: 'flex', flexDirection: 'column', gap: '8px',
+          maxHeight: '300px', overflowY: 'auto',
         }}>
           {vehicles.slice(0, 5).map((v: any, idx: number) => (
             <div
               key={idx}
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                background: theme.colors.surface,
-                borderRadius: theme.borderRadius.md,
-                border: `1px solid ${theme.colors.border}`,
-                transition: `all ${theme.transitions.fast}`,
+                display: 'flex', justifyContent: 'space-between',
+                alignItems: 'center', padding: '10px 14px',
+                background: '#f8fafc', borderRadius: '8px',
+                border: '1px solid #f1f5f9',
+                transition: 'all 0.15s ease',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.background = theme.colors.surfaceHover;
-                e.currentTarget.style.borderColor = theme.colors.primary;
+                e.currentTarget.style.background = '#f1f5f9';
+                e.currentTarget.style.borderColor = '#e2e8f0';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.background = theme.colors.surface;
-                e.currentTarget.style.borderColor = theme.colors.border;
+                e.currentTarget.style.background = '#f8fafc';
+                e.currentTarget.style.borderColor = '#f1f5f9';
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: theme.spacing.md }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: theme.borderRadius.md,
-                  background: `${theme.colors.primary}15`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '18px',
+                  width: '36px', height: '36px', borderRadius: '8px',
+                  background: '#e2e8f0', display: 'flex', alignItems: 'center',
+                  justifyContent: 'center', color: '#64748b',
                 }}>
-                  🚗
+                  <Truck size={16} />
                 </div>
                 <div>
                   <p style={{
-                    margin: 0,
-                    fontSize: theme.typography.body,
-                    fontWeight: 600,
-                    color: theme.colors.textPrimary,
+                    margin: 0, fontSize: '14px', fontWeight: 600,
+                    color: '#0f172a',
                   }}>
                     {v.brand} {v.model}
                   </p>
                   <p style={{
-                    margin: 0,
-                    fontSize: theme.typography.xs,
-                    color: theme.colors.textLight,
-                    fontFamily: theme.typography.fontFamilyMono,
+                    margin: '2px 0 0', fontSize: '12px',
+                    color: '#94a3b8', fontFamily: "'JetBrains Mono', monospace",
                   }}>
                     {v.plate}
                   </p>
@@ -298,4 +308,3 @@ function Dashboard() {
 }
 
 export default Dashboard;
-

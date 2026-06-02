@@ -13,14 +13,28 @@ const colorMap: Record<string, string> = {
 
 export const StatCard: React.FC<StatCardProps> = ({ title, value, color = 'primary', icon, size = 'md', onClick }) => {
   const valColor = colorMap[color] || theme.colors.primary;
+  const padding = size === 'sm' ? '14px' : '20px';
+  const valSize = size === 'sm' ? '20px' : '26px';
   return (
-    <div style={{ backgroundColor: theme.colors.cardBackground, borderRadius: theme.borderRadius.lg, border: `1px solid ${theme.colors.border}`, padding: size === 'sm' ? theme.spacing.md : `${theme.spacing.lg} ${theme.spacing.lg}`, minWidth: 0, cursor: onClick ? 'pointer' : undefined, transition: onClick ? 'box-shadow 0.2s ease' : undefined }} onClick={onClick}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: theme.spacing.sm }}>
+    <div style={{
+      backgroundColor: '#ffffff', borderRadius: '10px',
+      border: '1px solid #e2e8f0', padding,
+      minWidth: 0, cursor: onClick ? 'pointer' : undefined,
+      transition: 'all 0.2s ease',
+      boxShadow: '0 1px 3px 0 rgba(0,0,0,0.04)',
+    }} onClick={onClick}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
         <div>
-          <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{title}</p>
-          <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: size === 'sm' ? theme.typography.h3 : theme.typography.h2, fontWeight: 700, color: valColor }}>{value}</p>
+          <p style={{
+            margin: 0, fontSize: '11px', color: '#64748b',
+            fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em',
+          }}>{title}</p>
+          <p style={{
+            margin: '4px 0 0', fontSize: valSize, fontWeight: 700,
+            color: valColor, lineHeight: 1.1, letterSpacing: '-0.02em',
+          }}>{value}</p>
         </div>
-        {icon && <span style={{ fontSize: '24px', opacity: 0.7, lineHeight: 1 }}>{icon}</span>}
+        {icon && <span style={{ fontSize: '22px', opacity: 0.6, lineHeight: 1 }}>{icon}</span>}
       </div>
     </div>
   );

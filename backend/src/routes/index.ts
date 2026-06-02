@@ -30,7 +30,8 @@ import {
   getRentalStatistics,
   addRental,
   updateRental,
-  deleteRental
+  deleteRental,
+  changeRentalVehicle
 } from '../controllers/rentalController';
 import {
   getTours,
@@ -90,6 +91,16 @@ import {
   resetAllPermissions
 } from '../controllers/permissionController';
 import { getActivityLogs } from '../controllers/activityLogController';
+import {
+  getRevenueReport,
+  getRentalReport,
+  getTourReport,
+  getVehicleReport,
+  getDriverReport,
+  getHotelReport,
+  getInternationalTourReport,
+  getGuestReport,
+} from '../controllers/reportController';
 
 const router = Router();
 
@@ -143,6 +154,7 @@ router.get('/rentals/status/:status', authenticate, permission('rentals', 'list'
 router.get('/rentals/:id', authenticate, permission('rentals', 'read'), getRentalById);
 router.get('/rentals', authenticate, permission('rentals', 'list'), getAllRentals);
 router.post('/rentals', authenticate, permission('rentals', 'create'), addRental);
+router.put('/rentals/:id/change-vehicle', authenticate, permission('rentals', 'update'), changeRentalVehicle);
 router.put('/rentals/:id', authenticate, permission('rentals', 'update'), updateRental);
 router.delete('/rentals/:id', authenticate, permission('rentals', 'delete'), deleteRental);
 
@@ -185,5 +197,15 @@ router.delete('/guests/:id', authenticate, permission('guests', 'delete'), delet
 router.get('/maintenance-logs', authenticate, permission('maintenanceLogs', 'list'), getAllMaintenanceLogs);
 router.post('/maintenance-logs', authenticate, permission('maintenanceLogs', 'create'), addMaintenanceLog);
 router.put('/maintenance-logs/:id/complete', authenticate, permission('maintenanceLogs', 'update'), completeMaintenanceLog);
+
+// ============ REPORT ROUTES ============
+router.get('/reports/revenue', authenticate, getRevenueReport);
+router.get('/reports/rentals', authenticate, getRentalReport);
+router.get('/reports/tours', authenticate, getTourReport);
+router.get('/reports/vehicles', authenticate, getVehicleReport);
+router.get('/reports/drivers', authenticate, getDriverReport);
+router.get('/reports/hotels', authenticate, getHotelReport);
+router.get('/reports/international-tours', authenticate, getInternationalTourReport);
+router.get('/reports/guests', authenticate, getGuestReport);
 
 export default router;

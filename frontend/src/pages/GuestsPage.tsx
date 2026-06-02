@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import api from '../services/api';
 import { theme } from '../theme';
 import Button from '../components/ui/Button';
@@ -248,13 +249,39 @@ function GuestsPage() {
     {
       key: 'actions', title: 'İşlemler', width: '100px',
       render: (g: any) => (
-        <div style={{ display: 'flex', gap: theme.spacing.sm }}>
-          <Button variant="ghost" size="sm" onClick={() => {
-            setEditingGuest(g);
-            setForm({ name: g.name, phone: g.phone || '', email: g.email || '', idType: (g as any).idType || 'tc', passportNo: g.passportNo || '', country: g.country || '', notes: g.notes || '', source: g.source || 'manual' });
-            setShowForm(true);
-          }}>✏️</Button>
-          <Button variant="ghost" size="sm" onClick={() => handleDelete(g.id)}>🗑️</Button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            onClick={() => {
+              setEditingGuest(g);
+              setForm({ name: g.name, phone: g.phone || '', email: g.email || '', idType: (g as any).idType || 'tc', passportNo: g.passportNo || '', country: g.country || '', notes: g.notes || '', source: g.source || 'manual' });
+              setShowForm(true);
+            }}
+            title="Düzenle"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9'; e.currentTarget.style.color = '#059669'; e.currentTarget.style.borderColor = '#a7f3d0'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Pencil size={15} />
+          </button>
+          <button
+            onClick={() => handleDelete(g.id)}
+            title="Sil"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.color = '#dc2626'; e.currentTarget.style.borderColor = '#fecaca'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Trash2 size={15} />
+          </button>
         </div>
       )
     }

@@ -251,7 +251,64 @@
       "totalPrice": 3000,
       "totalCost": 0,
       "netProfit": 3000,
-      "status": "AKTİF",
+      "status": "TAMAMLANAN",
+      "notes": ""
+    },
+    {
+      "id": 19,
+      "referenceNo": "KİRALAMA-0013",
+      "customerName": "KENAN KOÇ",
+      "idNumber": "15902866210",
+      "phone": "+905336726100",
+      "email": "aaaknan@gmail.com",
+      "vehicleId": 3,
+      "vehiclePlate": "06 AB 123",
+      "vehicleInfo": "ALFA ROMEO GIULIA",
+      "startDate": "2026-06-01",
+      "endDate": "2026-06-03",
+      "dailyPrice": 1000,
+      "totalPrice": 3000,
+      "totalCost": 0,
+      "netProfit": 3000,
+      "status": "TAMAMLANAN",
+      "notes": ""
+    },
+    {
+      "id": 20,
+      "referenceNo": "KİRALAMA-0014",
+      "customerName": "KENAN KOÇ",
+      "idNumber": "15902866210",
+      "phone": "+905336726100",
+      "email": "aaaknan@gmail.com",
+      "vehicleId": 4,
+      "vehiclePlate": "34 AB 123",
+      "vehicleInfo": "ALFA ROMEO Stelvio",
+      "startDate": "2026-06-01",
+      "endDate": "2026-06-05",
+      "dailyPrice": 1000,
+      "totalPrice": 3000,
+      "totalCost": 0,
+      "netProfit": 3000,
+      "status": "TAMAMLANAN",
+      "notes": ""
+    },
+    {
+      "id": 21,
+      "referenceNo": "KİRALAMA-0015",
+      "customerName": "KENAN KOÇ",
+      "idNumber": "15902866210",
+      "phone": "+905336726100",
+      "email": "aaaknan@gmail.com",
+      "vehicleId": 3,
+      "vehiclePlate": "06 ABC 15",
+      "vehicleInfo": "ALFA ROMEO Giulia",
+      "startDate": "2026-06-01",
+      "endDate": "2026-06-03",
+      "dailyPrice": 0,
+      "totalPrice": 0,
+      "totalCost": 0,
+      "netProfit": 0,
+      "status": "TAMAMLANAN",
       "notes": ""
     }
   ],
@@ -265,42 +322,76 @@
       "segment": "VIP",
       "fuelType": "DİZEL",
       "year": 2011,
-      "status": "KİRALI",
+      "status": "MÜSAİT",
       "insuranceCost": 0,
       "cascoCost": 0,
       "mtvCost": 0,
       "maintenanceCost": 0,
       "ownerName": "",
       "driverName": "",
-      "isOzmal": "",
+      "isOzmal": "no",
       "km": 150000,
       "insuranceStartDate": "",
       "vin": "54545454545454545"
     },
     {
-      "id": 3,
-      "plate": "61 EE 8989",
+      "id": 9,
+      "plate": "61 EE 898",
       "brand": "MERCEDES",
-      "model": "A-Serisi",
+      "model": "Vito",
       "vehicleType": "rental",
       "segment": "VIP",
-      "fuelType": "BENZİN",
-      "year": 2010,
-      "status": "KİRALI",
+      "fuelType": "DİZEL",
+      "year": 2011,
+      "status": "MÜSAİT",
       "insuranceCost": 0,
       "cascoCost": 0,
       "mtvCost": 0,
       "maintenanceCost": 0,
       "ownerName": "",
       "driverName": "",
-      "isOzmal": true,
-      "km": "1000",
-      "insuranceStartDate": "2026-05-30",
-      "vin": "54545454545454545"
+      "isOzmal": "yes",
+      "km": 250000,
+      "insuranceStartDate": "2026-06-24",
+      "vin": "87878787878787878",
+      "expenses": [],
+      "hasCasco": "yes",
+      "cascoEndDate": "2026-06-30"
     }
   ],
-  "hotels": [],
-  "internationalTours": [],
+  "hotels": [
+    {
+      "id": 1,
+      "referenceNo": "HOT20260602001",
+      "hotelName": "RAMADA",
+      "customerName": "ALI YILMAZ",
+      "checkInDate": "2026-06-04",
+      "checkOutDate": "2026-06-05",
+      "nights": 1,
+      "salePrice": 2000,
+      "supplyCost": 1500,
+      "commission": 100,
+      "netProfit": 400,
+      "status": "BEKLEMEDE"
+    }
+  ],
+  "internationalTours": [
+    {
+      "id": 1,
+      "referenceNo": "INT20260602001",
+      "tourName": "DUBAI",
+      "customerName": "ALI SUNAL",
+      "salePrice": 5000,
+      "supplyCost": 4000,
+      "commissionRate": 0,
+      "commissionFixed": 500,
+      "commission": 500,
+      "netProfit": 500,
+      "startDate": "2026-06-10",
+      "endDate": "2026-06-17",
+      "status": "BEKLEMEDE"
+    }
+  ],
   "trips": [
     {
       "id": 1,
@@ -329,7 +420,7 @@
       "type": "gunluk",
       "defaultSalePrice": 3000,
       "defaultCost": 1500,
-      "description": "09:00 - Otelde buluşma\n10:00 - Tarihi yarımada turu\n12:30 - Öğle yemeği\n14:00 - Kapalıçarşı ziyareti\n16:00 - Otele dönüş",
+      "description": "09:00 - Otelde buluşma\n10:00 - Boztepe\n11:00 - Sera gölü\n12:30 - Öğle yemeği\n14:00 - Akvaryum\n15:00 - Botanik bahçe\n17:00 - Otele dönüş",
       "createdAt": "2026-01-01T00:00:00.000Z"
     },
     {
@@ -338,7 +429,7 @@
       "type": "haftalik",
       "defaultSalePrice": 15000,
       "defaultCost": 8500,
-      "description": "1. Gün: İstanbul - Bolu - Karabük\n2. Gün: Safranbolu - Amasra\n3. Gün: Sinop - Samsun\n4. Gün: Trabzon - Uzungöl\n5. Gün: Ayder Yaylası\n6. Gün: Rize - Artvin\n7. Gün: Dönüş",
+      "description": "1. Gün: Trabzon - Uzungöl\n2. Gün: Trabzon - Hıdırnebi Yaylası\n3. Gün: Trabzon - Şehir turu\n4. Gün: Trabzon - Hamsiköy\n5. Gün: Rize - Ayder Yaylası\n6. Gün: Havalimanı transfer",
       "createdAt": "2026-01-01T00:00:00.000Z"
     },
     {
@@ -367,50 +458,6 @@
   ],
   "companions": [],
   "maintenanceLogs": [
-    {
-      "id": 1,
-      "vehicleId": 3,
-      "statusType": "BAKIMDA",
-      "description": "yağ",
-      "estimatedReturnDate": "2026-05-26",
-      "cost": 2000,
-      "createdAt": "2026-05-18T17:43:07.724Z",
-      "completed": true,
-      "completedAt": "2026-05-18T17:55:52.967Z"
-    },
-    {
-      "id": 2,
-      "vehicleId": 3,
-      "statusType": "ARIZALI",
-      "description": "kaçak",
-      "estimatedReturnDate": "2026-05-27",
-      "cost": 3000,
-      "createdAt": "2026-05-18T17:43:30.593Z",
-      "completed": true,
-      "completedAt": "2026-05-18T17:55:54.166Z"
-    },
-    {
-      "id": 3,
-      "vehicleId": 3,
-      "statusType": "BAKIMDA",
-      "description": "yağ",
-      "estimatedReturnDate": "2026-05-18",
-      "cost": 2000,
-      "createdAt": "2026-05-18T17:54:41.362Z",
-      "completed": true,
-      "completedAt": "2026-05-18T17:55:54.560Z"
-    },
-    {
-      "id": 4,
-      "vehicleId": 3,
-      "statusType": "ARIZALI",
-      "description": "k",
-      "estimatedReturnDate": "2026-05-27",
-      "cost": 3000,
-      "createdAt": "2026-05-18T17:54:52.859Z",
-      "completed": true,
-      "completedAt": "2026-05-18T17:55:55.008Z"
-    },
     {
       "id": 5,
       "vehicleId": 1,
@@ -1184,6 +1231,795 @@
         }
       },
       "timestamp": "2026-05-31T20:08:20.736Z"
+    },
+    {
+      "id": 41,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 18,
+      "description": "Sistem Yöneticisi tarafından KENAN KOÇ müşterili kiralama güncellendi",
+      "details": {
+        "changes": {
+          "status": {
+            "from": "AKTİF",
+            "to": "TAMAMLANAN"
+          }
+        }
+      },
+      "timestamp": "2026-06-01T12:48:09.837Z"
+    },
+    {
+      "id": 42,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "vehicle",
+      "resourceId": 3,
+      "description": "Sistem Yöneticisi tarafından 06 AB 123 plakalı araç eklendi",
+      "details": {
+        "created": {
+          "plate": "06 AB 123",
+          "brand": "ALFA ROMEO",
+          "model": "GIULIA"
+        }
+      },
+      "timestamp": "2026-06-01T15:09:55.877Z"
+    },
+    {
+      "id": 43,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "rental",
+      "resourceId": 19,
+      "description": "Sistem Yöneticisi tarafından KENAN KOÇ müşterili kiralama eklendi",
+      "details": {
+        "created": {
+          "referenceNo": "KİRALAMA-0013",
+          "customerName": "KENAN KOÇ",
+          "vehiclePlate": "06 AB 123"
+        }
+      },
+      "timestamp": "2026-06-01T15:10:17.221Z"
+    },
+    {
+      "id": 44,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "vehicle",
+      "resourceId": 4,
+      "description": "Sistem Yöneticisi tarafından 34 AB 123 plakalı araç eklendi",
+      "details": {
+        "created": {
+          "plate": "34 AB 123",
+          "brand": "ALFA ROMEO",
+          "model": "Stelvio"
+        }
+      },
+      "timestamp": "2026-06-01T15:11:51.361Z"
+    },
+    {
+      "id": 45,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "rental",
+      "resourceId": 20,
+      "description": "Sistem Yöneticisi tarafından KENAN KOÇ müşterili kiralama eklendi",
+      "details": {
+        "created": {
+          "referenceNo": "KİRALAMA-0014",
+          "customerName": "KENAN KOÇ",
+          "vehiclePlate": "34 AB 123"
+        }
+      },
+      "timestamp": "2026-06-01T15:12:07.134Z"
+    },
+    {
+      "id": 46,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "delete",
+      "resource": "vehicle",
+      "resourceId": 3,
+      "description": "Sistem Yöneticisi tarafından 06 AB 123 plakalı araç silindi",
+      "details": {
+        "deleted": {
+          "plate": "06 AB 123",
+          "brand": "ALFA ROMEO",
+          "model": "GIULIA"
+        }
+      },
+      "timestamp": "2026-06-01T15:14:22.465Z"
+    },
+    {
+      "id": 47,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "delete",
+      "resource": "vehicle",
+      "resourceId": 4,
+      "description": "Sistem Yöneticisi tarafından 34 AB 123 plakalı araç silindi",
+      "details": {
+        "deleted": {
+          "plate": "34 AB 123",
+          "brand": "ALFA ROMEO",
+          "model": "Stelvio"
+        }
+      },
+      "timestamp": "2026-06-01T15:14:24.354Z"
+    },
+    {
+      "id": 48,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 19,
+      "description": "Sistem Yöneticisi tarafından KENAN KOÇ müşterili kiralama güncellendi",
+      "details": {
+        "changes": {
+          "status": {
+            "from": "AKTİF",
+            "to": "TAMAMLANAN"
+          }
+        }
+      },
+      "timestamp": "2026-06-01T15:18:06.890Z"
+    },
+    {
+      "id": 49,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 20,
+      "description": "Sistem Yöneticisi tarafından KENAN KOÇ müşterili kiralama güncellendi",
+      "details": {
+        "changes": {
+          "status": {
+            "from": "AKTİF",
+            "to": "TAMAMLANAN"
+          }
+        }
+      },
+      "timestamp": "2026-06-01T15:18:08.850Z"
+    },
+    {
+      "id": 50,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "vehicle",
+      "resourceId": 3,
+      "description": "Sistem Yöneticisi tarafından 06 ABC 15 plakalı araç eklendi",
+      "details": {
+        "created": {
+          "plate": "06 ABC 15",
+          "brand": "ALFA ROMEO",
+          "model": "Giulia"
+        }
+      },
+      "timestamp": "2026-06-01T15:23:17.520Z"
+    },
+    {
+      "id": 51,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "rental",
+      "resourceId": 21,
+      "description": "Sistem Yöneticisi tarafından KENAN KOÇ müşterili kiralama eklendi",
+      "details": {
+        "created": {
+          "referenceNo": "KİRALAMA-0015",
+          "customerName": "KENAN KOÇ",
+          "vehiclePlate": "06 ABC 15"
+        }
+      },
+      "timestamp": "2026-06-01T15:23:42.294Z"
+    },
+    {
+      "id": 52,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "vehicle",
+      "resourceId": 4,
+      "description": "Sistem Yöneticisi tarafından 61 EE 898 plakalı araç eklendi",
+      "details": {
+        "created": {
+          "plate": "61 EE 898",
+          "brand": "ASTON MARTIN",
+          "model": "DB11"
+        }
+      },
+      "timestamp": "2026-06-01T15:32:21.522Z"
+    },
+    {
+      "id": 53,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 21,
+      "description": "Sistem Yöneticisi tarafından araç değişikliği: 06 ABC 15 → 61 EE 898 (sebep: Arıza)",
+      "details": {
+        "changes": {
+          "vehicle": {
+            "from": "06 ABC 15",
+            "to": "61 EE 898"
+          },
+          "reason": "ariza",
+          "reasonNote": ""
+        }
+      },
+      "timestamp": "2026-06-01T15:43:24.314Z"
+    },
+    {
+      "id": 54,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 21,
+      "description": "Sistem Yöneticisi tarafından araç değişikliği: 61 EE 898 → 06 ABC 15 (sebep: Arıza)",
+      "details": {
+        "changes": {
+          "vehicle": {
+            "from": "61 EE 898",
+            "to": "06 ABC 15"
+          },
+          "reason": "ariza",
+          "reasonNote": ""
+        }
+      },
+      "timestamp": "2026-06-01T15:48:17.549Z"
+    },
+    {
+      "id": 55,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 21,
+      "description": "Sistem Yöneticisi tarafından araç değişikliği: 06 ABC 15 → 61 EE 898 (sebep: Kaza)",
+      "details": {
+        "changes": {
+          "vehicle": {
+            "from": "06 ABC 15",
+            "to": "61 EE 898"
+          },
+          "reason": "kaza",
+          "reasonNote": ""
+        }
+      },
+      "timestamp": "2026-06-01T15:50:36.176Z"
+    },
+    {
+      "id": 56,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 21,
+      "description": "Sistem Yöneticisi tarafından araç değişikliği: 61 EE 898 → 06 ABC 15 (sebep: Kaza)",
+      "details": {
+        "changes": {
+          "vehicle": {
+            "from": "61 EE 898",
+            "to": "06 ABC 15"
+          },
+          "reason": "kaza",
+          "reasonNote": ""
+        }
+      },
+      "timestamp": "2026-06-01T15:52:53.505Z"
+    },
+    {
+      "id": 57,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 21,
+      "description": "Sistem Yöneticisi tarafından araç değişikliği: 06 ABC 15 → 61 EE 898 (sebep: Memnuniyetsizlik)",
+      "details": {
+        "changes": {
+          "vehicle": {
+            "from": "06 ABC 15",
+            "to": "61 EE 898"
+          },
+          "reason": "memnuniyetsizlik",
+          "reasonNote": ""
+        }
+      },
+      "timestamp": "2026-06-01T15:55:57.909Z"
+    },
+    {
+      "id": 58,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 21,
+      "description": "Sistem Yöneticisi tarafından araç değişikliği: 61 EE 898 → 06 ABC 15 (sebep: Arıza)",
+      "details": {
+        "changes": {
+          "vehicle": {
+            "from": "61 EE 898",
+            "to": "06 ABC 15"
+          },
+          "reason": "ariza",
+          "reasonNote": ""
+        }
+      },
+      "timestamp": "2026-06-01T15:58:53.507Z"
+    },
+    {
+      "id": 59,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "vehicle",
+      "resourceId": 5,
+      "description": "Sistem Yöneticisi tarafından 34 ABC 123 plakalı araç eklendi",
+      "details": {
+        "created": {
+          "plate": "34 ABC 123",
+          "brand": "ALFA ROMEO",
+          "model": "Giulia"
+        }
+      },
+      "timestamp": "2026-06-02T15:13:05.394Z"
+    },
+    {
+      "id": 60,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "rental",
+      "resourceId": 21,
+      "description": "Sistem Yöneticisi tarafından KENAN KOÇ müşterili kiralama güncellendi",
+      "details": {
+        "changes": {
+          "status": {
+            "from": "AKTİF",
+            "to": "TAMAMLANAN"
+          }
+        }
+      },
+      "timestamp": "2026-06-02T15:17:09.253Z"
+    },
+    {
+      "id": 61,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "delete",
+      "resource": "vehicle",
+      "resourceId": 3,
+      "description": "Sistem Yöneticisi tarafından 06 ABC 15 plakalı araç silindi",
+      "details": {
+        "deleted": {
+          "plate": "06 ABC 15",
+          "brand": "ALFA ROMEO",
+          "model": "Giulia"
+        }
+      },
+      "timestamp": "2026-06-02T15:17:29.332Z"
+    },
+    {
+      "id": 62,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "delete",
+      "resource": "vehicle",
+      "resourceId": 4,
+      "description": "Sistem Yöneticisi tarafından 61 EE 898 plakalı araç silindi",
+      "details": {
+        "deleted": {
+          "plate": "61 EE 898",
+          "brand": "ASTON MARTIN",
+          "model": "DB11"
+        }
+      },
+      "timestamp": "2026-06-02T15:17:31.180Z"
+    },
+    {
+      "id": 63,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "delete",
+      "resource": "vehicle",
+      "resourceId": 5,
+      "description": "Sistem Yöneticisi tarafından 34 ABC 123 plakalı araç silindi",
+      "details": {
+        "deleted": {
+          "plate": "34 ABC 123",
+          "brand": "ALFA ROMEO",
+          "model": "Giulia"
+        }
+      },
+      "timestamp": "2026-06-02T15:17:32.758Z"
+    },
+    {
+      "id": 64,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "vehicle",
+      "resourceId": 6,
+      "description": "Sistem Yöneticisi tarafından 06 ABC 15 plakalı araç eklendi",
+      "details": {
+        "created": {
+          "plate": "06 ABC 15",
+          "brand": "ALFA ROMEO",
+          "model": "Giulia"
+        }
+      },
+      "timestamp": "2026-06-02T15:18:09.583Z"
+    },
+    {
+      "id": 65,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "vehicle",
+      "resourceId": 7,
+      "description": "Sistem Yöneticisi tarafından 34 ABC 123 plakalı araç eklendi",
+      "details": {
+        "created": {
+          "plate": "34 ABC 123",
+          "brand": "ALFA ROMEO",
+          "model": "Stelvio"
+        }
+      },
+      "timestamp": "2026-06-02T15:19:26.706Z"
+    },
+    {
+      "id": 66,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "vehicle",
+      "resourceId": 8,
+      "description": "Sistem Yöneticisi tarafından 61 EE 898 plakalı araç eklendi",
+      "details": {
+        "created": {
+          "plate": "61 EE 898",
+          "brand": "AUDI",
+          "model": "A3"
+        }
+      },
+      "timestamp": "2026-06-02T15:27:42.167Z"
+    },
+    {
+      "id": 67,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "vehicle",
+      "resourceId": 7,
+      "description": "Sistem Yöneticisi tarafından 34 ABC 123 plakalı araç güncellendi",
+      "details": {
+        "changes": {
+          "km": {
+            "from": "5",
+            "to": 5
+          }
+        }
+      },
+      "timestamp": "2026-06-02T15:29:27.670Z"
+    },
+    {
+      "id": 68,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "vehicle",
+      "resourceId": 7,
+      "description": "Sistem Yöneticisi tarafından 34 ABC 123 plakalı araç güncellendi",
+      "details": {
+        "changes": {}
+      },
+      "timestamp": "2026-06-02T15:31:11.050Z"
+    },
+    {
+      "id": 69,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "vehicle",
+      "resourceId": 7,
+      "description": "Sistem Yöneticisi tarafından 34 ABC 123 plakalı araç güncellendi",
+      "details": {
+        "changes": {}
+      },
+      "timestamp": "2026-06-02T15:31:23.474Z"
+    },
+    {
+      "id": 70,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "vehicle",
+      "resourceId": 7,
+      "description": "Sistem Yöneticisi tarafından 34 ABC 123 plakalı araç güncellendi",
+      "details": {
+        "changes": {}
+      },
+      "timestamp": "2026-06-02T15:31:32.332Z"
+    },
+    {
+      "id": 71,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "delete",
+      "resource": "vehicle",
+      "resourceId": 6,
+      "description": "Sistem Yöneticisi tarafından 06 ABC 15 plakalı araç silindi",
+      "details": {
+        "deleted": {
+          "plate": "06 ABC 15",
+          "brand": "ALFA ROMEO",
+          "model": "Giulia"
+        }
+      },
+      "timestamp": "2026-06-02T15:31:46.210Z"
+    },
+    {
+      "id": 72,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "delete",
+      "resource": "vehicle",
+      "resourceId": 7,
+      "description": "Sistem Yöneticisi tarafından 34 ABC 123 plakalı araç silindi",
+      "details": {
+        "deleted": {
+          "plate": "34 ABC 123",
+          "brand": "ALFA ROMEO",
+          "model": "Stelvio"
+        }
+      },
+      "timestamp": "2026-06-02T15:31:47.755Z"
+    },
+    {
+      "id": 73,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "delete",
+      "resource": "vehicle",
+      "resourceId": 8,
+      "description": "Sistem Yöneticisi tarafından 61 EE 898 plakalı araç silindi",
+      "details": {
+        "deleted": {
+          "plate": "61 EE 898",
+          "brand": "AUDI",
+          "model": "A3"
+        }
+      },
+      "timestamp": "2026-06-02T15:31:49.242Z"
+    },
+    {
+      "id": 74,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "vehicle",
+      "resourceId": 9,
+      "description": "Sistem Yöneticisi tarafından 61 EE 898 plakalı araç eklendi",
+      "details": {
+        "created": {
+          "plate": "61 EE 898",
+          "brand": "MERCEDES",
+          "model": "Vito"
+        }
+      },
+      "timestamp": "2026-06-02T15:32:25.494Z"
+    },
+    {
+      "id": 75,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "tourProgram",
+      "resourceId": 2,
+      "description": "Sistem Yöneticisi tarafından Haftalık Karadeniz Turu programı güncellendi",
+      "details": {
+        "changes": {
+          "description": {
+            "from": "1. Gün: İstanbul - Bolu - Karabük\n2. Gün: Safranbolu - Amasra\n3. Gün: Sinop - Samsun\n4. Gün: Trabzon - Uzungöl\n5. Gün: Ayder Yaylası\n6. Gün: Rize - Artvin\n7. Gün: Dönüş",
+            "to": "1. Gün: Trabzon - Uzungöl\n2. Gün: Trabzon - Hıdırnebi Yaylası\n3. Gün: Trabzon - Şehir turu\n4. Gün: Trabzon - Hamsiköy\n5. Gün: Rize - Ayder Yaylası\n6. Gün: Havalimanı transfer"
+          }
+        }
+      },
+      "timestamp": "2026-06-02T15:39:51.648Z"
+    },
+    {
+      "id": 76,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "tour",
+      "resourceId": 1,
+      "description": "Sistem Yöneticisi tarafından GÜNLÜK ŞEHIR TURU turu eklendi",
+      "details": {
+        "created": {
+          "tourName": "GÜNLÜK ŞEHIR TURU",
+          "vehiclePlate": "61 EE 899",
+          "customerName": "KENAN KOÇ"
+        }
+      },
+      "timestamp": "2026-06-02T15:41:15.573Z"
+    },
+    {
+      "id": 77,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "tourProgram",
+      "resourceId": 1,
+      "description": "Sistem Yöneticisi tarafından Günlük Şehir Turu programı güncellendi",
+      "details": {
+        "changes": {
+          "description": {
+            "from": "09:00 - Otelde buluşma\n10:00 - Tarihi yarımada turu\n12:30 - Öğle yemeği\n14:00 - Kapalıçarşı ziyareti\n16:00 - Otele dönüş",
+            "to": "09:00 - Otelde buluşma\n10:00 - Boztepe\n11:00 - Sera gölü\n12:30 - Öğle yemeği\n14:00 - Akvaryum\n15:00 - Botanik bahçe\n17:00 - Otele dönüş"
+          }
+        }
+      },
+      "timestamp": "2026-06-02T15:46:39.411Z"
+    },
+    {
+      "id": 78,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "hotel",
+      "resourceId": 1,
+      "description": "Sistem Yöneticisi tarafından RAMADA oteli eklendi",
+      "details": {
+        "created": {
+          "hotelName": "RAMADA",
+          "customerName": "ALI YILMAZ",
+          "referenceNo": "HOT20260602001"
+        }
+      },
+      "timestamp": "2026-06-02T15:47:28.564Z"
+    },
+    {
+      "id": 79,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "hotel",
+      "resourceId": 1,
+      "description": "Sistem Yöneticisi tarafından RAMADA oteli güncellendi",
+      "details": {
+        "changes": {
+          "checkInDate": {
+            "from": "2026-06-01",
+            "to": "2026-06-04"
+          },
+          "checkOutDate": {
+            "from": "2026-06-03",
+            "to": "2026-06-05"
+          },
+          "nights": {
+            "from": 2,
+            "to": 1
+          }
+        }
+      },
+      "timestamp": "2026-06-02T15:47:52.443Z"
+    },
+    {
+      "id": 80,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "create",
+      "resource": "internationalTour",
+      "resourceId": 1,
+      "description": "Sistem Yöneticisi tarafından DUBAI turu eklendi",
+      "details": {
+        "created": {
+          "tourName": "DUBAI",
+          "customerName": "ALI SUNAL",
+          "referenceNo": "INT20260602001"
+        }
+      },
+      "timestamp": "2026-06-02T15:48:46.988Z"
+    },
+    {
+      "id": 81,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "vehicle",
+      "resourceId": 9,
+      "description": "Sistem Yöneticisi tarafından 61 EE 898 plakalı araç güncellendi",
+      "details": {
+        "changes": {
+          "km": {
+            "from": "250000",
+            "to": 250000
+          }
+        }
+      },
+      "timestamp": "2026-06-02T15:49:36.283Z"
+    },
+    {
+      "id": 82,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "vehicle",
+      "resourceId": 9,
+      "description": "Sistem Yöneticisi tarafından 61 EE 898 plakalı araç güncellendi",
+      "details": {
+        "changes": {}
+      },
+      "timestamp": "2026-06-02T15:51:50.225Z"
+    },
+    {
+      "id": 83,
+      "userId": 1,
+      "userName": "Sistem Yöneticisi",
+      "userRole": "SUPER_ADMIN",
+      "action": "update",
+      "resource": "vehicle",
+      "resourceId": 9,
+      "description": "Sistem Yöneticisi tarafından 61 EE 898 plakalı araç güncellendi",
+      "details": {
+        "changes": {}
+      },
+      "timestamp": "2026-06-02T15:56:31.286Z"
     }
   ],
   "tourParticipants": [
@@ -1193,6 +2029,16 @@
       "customerId": 1,
       "role": "main",
       "createdAt": "2026-05-31T20:08:20.735Z"
+    },
+    {
+      "id": 2,
+      "tourId": 1,
+      "customerId": 1,
+      "role": "main",
+      "createdAt": "2026-06-02T15:41:15.572Z"
     }
-  ]
+  ],
+  "_counters": {
+    "vehicleId": 9
+  }
 }

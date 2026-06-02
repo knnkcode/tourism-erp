@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Users, Plus, Pencil, Trash2, User, Phone } from 'lucide-react';
 import api from '../services/api';
-import { theme } from '../theme';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
@@ -120,71 +120,124 @@ function DriversPage() {
 
   const columns: Column<any>[] = [
     {
-      key: 'index', title: '#', width: '60px',
-      render: (_, idx: number) => (
+      key: 'index', title: '#', width: '56px',
+      render: (_: any, idx: number) => (
         <span style={{
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          width: '32px', height: '32px', borderRadius: theme.borderRadius.sm,
-          background: theme.colors.surface, fontSize: theme.typography.xs, fontWeight: 600, color: theme.colors.textLight
+          width: '28px', height: '28px', borderRadius: '6px',
+          background: '#f1f5f9', fontSize: '12px', fontWeight: 600, color: '#94a3b8'
         }}>{idx + 1}</span>
       )
     },
     {
       key: 'info', title: 'Şoför Bilgileri',
       render: (d: any) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: theme.spacing.md }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div style={{
-            width: '44px', height: '44px', borderRadius: theme.borderRadius.md,
-            overflow: 'hidden', border: `2px solid ${theme.colors.border}`
+            width: '44px', height: '44px', borderRadius: '10px',
+            overflow: 'hidden', border: `2px solid #e2e8f0`, flexShrink: 0,
           }}>
             {d.photo ? (
               <img src={d.photo} alt={d.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               <div style={{
-                width: '100%', height: '100%', background: `${theme.colors.primary}15`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px'
+                width: '100%', height: '100%', background: '#f1f5f9',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8',
               }}>
-                👨‍✈️
+                <User size={20} />
               </div>
             )}
           </div>
           <div>
-            <div style={{ fontWeight: 600, color: theme.colors.textPrimary }}>{d.name}</div>
-            <div style={{ fontSize: theme.typography.xs, color: theme.colors.textLight, marginTop: '2px' }}>
-              📞 {d.phone}
+            <div style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a', lineHeight: 1.3 }}>
+              {d.name}
+            </div>
+            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <Phone size={11} /> {d.phone}
             </div>
           </div>
         </div>
       )
     },
     {
-      key: 'actions', title: 'İşlemler', width: '160px',
+      key: 'actions', title: 'İşlemler', width: '140px',
       render: (d: any) => (
-        <div style={{ display: 'flex', gap: theme.spacing.sm }}>
-          <Button variant="ghost" size="sm" onClick={() => setEditingDriver(d)}>
-            ✏️
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => handleDelete(d.id)}>🗑️</Button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            onClick={() => setEditingDriver(d)}
+            title="Düzenle"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9'; e.currentTarget.style.color = '#059669'; e.currentTarget.style.borderColor = '#a7f3d0'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Pencil size={15} />
+          </button>
+          <button
+            onClick={() => handleDelete(d.id)}
+            title="Sil"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.color = '#dc2626'; e.currentTarget.style.borderColor = '#fecaca'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Trash2 size={15} />
+          </button>
         </div>
       )
     },
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.lg, animation: 'fadeIn 0.3s ease' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', animation: 'fadeIn 0.3s ease' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: theme.typography.h2, fontWeight: 700, color: theme.colors.textPrimary }}>
-            👨‍✈️ Şoför Yönetimi
-          </h1>
-          <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.small, color: theme.colors.textLight }}>
-            Tüm şoförleri görüntüleyin ve yönetin
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{
+            width: '44px', height: '44px', borderRadius: '12px',
+            background: 'linear-gradient(135deg, #1e293b, #334155)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: '#ffffff',
+          }}>
+            <Users size={22} />
+          </div>
+          <div>
+            <h1 style={{
+              margin: 0, fontSize: '22px', fontWeight: 700,
+              color: '#0f172a', letterSpacing: '-0.01em',
+            }}>
+              Şoför Yönetimi
+            </h1>
+            <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#64748b' }}>
+              Tüm şoförleri görüntüleyin ve yönetin
+            </p>
+          </div>
         </div>
-        <Button variant="primary" onClick={() => setShowForm(true)}>
-          ➕ Yeni Şoför Ekle
-        </Button>
+        <button
+          onClick={() => setShowForm(true)}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '8px',
+            padding: '10px 20px', borderRadius: '10px',
+            background: '#1e293b', color: '#ffffff',
+            border: 'none', fontSize: '14px', fontWeight: 600,
+            cursor: 'pointer', fontFamily: "'Inter', sans-serif",
+            transition: 'all 0.15s ease',
+            boxShadow: '0 1px 3px 0 rgba(0,0,0,0.12)',
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = '#0f172a'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = '#1e293b'; e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.12)'; }}
+        >
+          <Plus size={18} />
+          <span>Yeni Şoför Ekle</span>
+        </button>
       </div>
 
       {/* Drivers Table */}
@@ -209,7 +262,7 @@ function DriversPage() {
           </>
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.md }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <Input
             label="Ad Soyad *"
             value={form.name}
@@ -225,8 +278,8 @@ function DriversPage() {
           />
           <div>
             <label style={{
-              display: 'block', marginBottom: theme.spacing.sm,
-              fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary
+              display: 'block', marginBottom: '6px',
+              fontSize: '13px', fontWeight: 500, color: '#475569'
             }}>
               Fotoğraf
             </label>
@@ -235,14 +288,15 @@ function DriversPage() {
               accept="image/*"
               onChange={(e) => handlePhotoUpload(e)}
               style={{
-                width: '100%', padding: theme.spacing.sm,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+                width: '100%', padding: '8px 14px', boxSizing: 'border-box',
+                border: '1px solid #e2e8f0', borderRadius: '8px',
+                fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                color: '#0f172a', backgroundColor: '#ffffff',
               }}
             />
             {form.photo && (
-              <div style={{ marginTop: theme.spacing.md, textAlign: 'center' }}>
-                <img src={form.photo} alt="Preview" style={{ width: '100px', height: '100px', objectFit: 'cover', borderRadius: theme.borderRadius.md }} />
+              <div style={{ marginTop: '12px', textAlign: 'center' }}>
+                <img src={form.photo} alt="Preview" style={{ width: '100px', height: '100px', objectFit: 'cover', borderRadius: '10px' }} />
               </div>
             )}
           </div>
@@ -262,7 +316,7 @@ function DriversPage() {
         }
       >
         {editingDriver && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.md }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <Input
               label="Ad Soyad"
               value={editingDriver.name}
@@ -275,8 +329,8 @@ function DriversPage() {
             />
             <div>
               <label style={{
-                display: 'block', marginBottom: theme.spacing.sm,
-                fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary
+                display: 'block', marginBottom: '6px',
+                fontSize: '13px', fontWeight: 500, color: '#475569'
               }}>
                 Fotoğraf
               </label>
@@ -285,14 +339,15 @@ function DriversPage() {
                 accept="image/*"
                 onChange={(e) => handlePhotoUpload(e, true)}
                 style={{
-                  width: '100%', padding: theme.spacing.sm,
-                  border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                  fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+                  width: '100%', padding: '8px 14px', boxSizing: 'border-box',
+                  border: '1px solid #e2e8f0', borderRadius: '8px',
+                  fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                  color: '#0f172a', backgroundColor: '#ffffff',
                 }}
               />
               {editingDriver.photo && (
-                <div style={{ marginTop: theme.spacing.md, textAlign: 'center' }}>
-                  <img src={editingDriver.photo} alt="Preview" style={{ width: '100px', height: '100px', objectFit: 'cover', borderRadius: theme.borderRadius.md }} />
+                <div style={{ marginTop: '12px', textAlign: 'center' }}>
+                  <img src={editingDriver.photo} alt="Preview" style={{ width: '100px', height: '100px', objectFit: 'cover', borderRadius: '10px' }} />
                 </div>
               )}
             </div>
@@ -312,4 +367,3 @@ function DriversPage() {
 }
 
 export default DriversPage;
-

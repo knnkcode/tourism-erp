@@ -29,6 +29,8 @@ export interface Vehicle {
   isOzmal?: string;
   km?: number;
   insuranceStartDate?: string;
+  hasCasco?: string;
+  cascoEndDate?: string;
   vin?: string;
   // Atanan şoför
   driverId?: number;

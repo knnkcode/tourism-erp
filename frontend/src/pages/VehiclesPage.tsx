@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { InfoIcon, PencilIcon, Trash2Icon, PlusIcon } from 'lucide-react';
+import { Info, Pencil, Trash2, Plus, Car, Gauge, Fuel, Calendar, AlertTriangle, Wrench, CheckCircle, XCircle } from 'lucide-react';
 import api from '../services/api';
 import { theme } from '../theme';
 import Button from '../components/ui/Button';
@@ -8,10 +8,29 @@ import Modal from '../components/ui/Modal';
 import Table, { Column } from '../components/ui/Table';
 import Card from '../components/ui/Card';
 import StatusBadge from '../components/ui/StatusBadge';
-import { ButtonGroup } from '../components/ui/ButtonGroup';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '../components/ui/DropdownMenu';
 import { toast } from 'sonner';
 import { Vehicle } from '../types';
+import { formatNumberInput } from '../utils/format';
+
+function formatDateDDMMYYYY(dateStr: string): string {
+  if (!dateStr) return '—';
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+function remainingDaysBadge(dateStr: string): React.ReactNode {
+  if (!dateStr) return null;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const end = new Date(dateStr);
+  end.setHours(0, 0, 0, 0);
+  const diff = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  if (diff < 0) return <span style={{ display: 'inline-block', marginLeft: '8px', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600, background: '#fef2f2', color: '#dc2626' }}>Süresi doldu</span>;
+  if (diff <= 30) return <span style={{ display: 'inline-block', marginLeft: '8px', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600, background: '#fef2f2', color: '#dc2626' }}>{diff} gün kaldı</span>;
+  return null;
+}
 
 const carBrands: Record<string, string[]> = {
   'ALFA ROMEO': ['Giulia', 'Stelvio', 'Tonale', 'Junior', 'Giulietta', 'MiTo'],
@@ -84,7 +103,7 @@ function formatPlate(value: string): string {
 }
 
 function isValidPlate(plate: string): boolean {
-  return [/^\d{2} [A-Z]{1} \d{4}$/, /^\d{2} [A-Z]{2} \d{4}$/, /^\d{2} [A-Z]{2} \d{3}$/, /^\d{2} [A-Z]{3} \d{2}$/]
+  return [/^\d{2} [A-Z]{1} \d{4}$/, /^\d{2} [A-Z]{2} \d{4}$/, /^\d{2} [A-Z]{2} \d{3}$/, /^\d{2} [A-Z]{3} \d{2}$/, /^\d{2} [A-Z]{3} \d{3}$/]
     .some(p => p.test(plate));
 }
 
@@ -104,7 +123,7 @@ function isValidVin(vin: string): boolean {
 
 const STATUS_LABELS: Record<string, string> = {
   'MÜSAİT': 'Müsait',
-  'KİRALI': 'Meşgul',
+  'KİRALI': 'Kirada',
   'BAKIMDA': 'Bakımda',
   'ARIZALI': 'Arızalı',
   'PASIF': 'Pasif'
@@ -117,6 +136,29 @@ const STATUS_COLORS: Record<string, 'success' | 'warning' | 'danger' | 'default'
   'ARIZALI': 'danger',
   'PASIF': 'default'
 };
+
+const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> = {
+  'MÜSAİT': { bg: '#ecfdf5', text: '#065f46', dot: '#059669' },
+  'KİRALI': { bg: '#fef2f2', text: '#991b1b', dot: '#dc2626' },
+  'BAKIMDA': { bg: '#fff7ed', text: '#9a3412', dot: '#d97706' },
+  'ARIZALI': { bg: '#fef2f2', text: '#991b1b', dot: '#dc2626' },
+  'PASIF': { bg: '#f1f5f9', text: '#475569', dot: '#64748b' },
+};
+
+function StatusPill({ status }: { status: string }) {
+  const s = STATUS_STYLES[status] || STATUS_STYLES['PASIF'];
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: '6px',
+      padding: '3px 10px', borderRadius: '20px',
+      fontSize: '12px', fontWeight: 600,
+      background: s.bg, color: s.text,
+    }}>
+      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: s.dot }} />
+      {STATUS_LABELS[status] || status}
+    </span>
+  );
+}
 
 function VehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -202,12 +244,12 @@ function VehiclesPage() {
 
   const [form, setForm] = useState({
     plate: '', brand: '', model: '', vehicleType: 'vip', segment: '', fuelType: '', year: '',
-    ownerName: '', driverName: '', isOzmal: '', km: '', insuranceStartDate: '', vin: ''
+    ownerName: '', driverName: '', isOzmal: '', km: '', insuranceStartDate: '', hasCasco: '', cascoEndDate: '', vin: ''
   });
 
   const resetForm = () => setForm({
     plate: '', brand: '', model: '', vehicleType: 'vip', segment: '', fuelType: '', year: '',
-    ownerName: '', driverName: '', isOzmal: '', km: '', insuranceStartDate: '', vin: ''
+    ownerName: '', driverName: '', isOzmal: '', km: '', insuranceStartDate: '', hasCasco: '', cascoEndDate: '', vin: ''
   });
 
   const loadVehicles = () => {
@@ -296,6 +338,8 @@ function VehiclesPage() {
       isOzmal: form.isOzmal === 'yes' ? 'yes' : '',
       km: kmValue,
       insuranceStartDate: form.insuranceStartDate,
+      hasCasco: form.hasCasco,
+      cascoEndDate: form.cascoEndDate,
       vin: form.vin,
     };
     const apiCall = editingVehicle
@@ -320,23 +364,23 @@ function VehiclesPage() {
 
   const columns: Column<any>[] = [
     {
-      key: 'index', title: '#', width: '60px',
-      render: (_, idx: number) => (
+      key: 'index', title: '#', width: '56px',
+      render: (_: any, idx: number) => (
         <span style={{
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          width: '32px', height: '32px', borderRadius: theme.borderRadius.sm,
-          background: theme.colors.surface, fontSize: theme.typography.xs, fontWeight: 600, color: theme.colors.textLight
+          width: '28px', height: '28px', borderRadius: '6px',
+          background: '#f1f5f9', fontSize: '12px', fontWeight: 600, color: '#94a3b8'
         }}>{idx + 1}</span>
       )
     },
     {
-      key: 'plate', title: 'Plaka',
+      key: 'plate', title: 'PLAKA', width: '140px',
       render: (v: any) => (
         <span
           onClick={() => setShowInfoModal(v)}
           style={{
-            fontFamily: theme.typography.fontFamilyMono, fontWeight: 600, fontSize: theme.typography.body,
-            color: theme.colors.primary, cursor: 'pointer', letterSpacing: '1px',
+            fontFamily: "'JetBrains Mono', monospace", fontWeight: 600, fontSize: '13px',
+            color: '#3b82f6', cursor: 'pointer', letterSpacing: '0.04em',
           }}
         >
           {v.plate}
@@ -344,31 +388,26 @@ function VehiclesPage() {
       )
     },
     {
-      key: 'brand', title: 'Marka',
+      key: 'info', title: 'ARAÇ BİLGİLERİ',
       render: (v: any) => (
-        <span style={{ fontWeight: 600, color: theme.colors.textPrimary }}>
-          {v.brand}
-        </span>
+        <div>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a', lineHeight: 1.3 }}>
+            {v.brand} {v.model}
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+            {v.segment || '—'} · {v.fuelType || '—'}
+          </div>
+        </div>
       )
     },
     {
-      key: 'model', title: 'Model',
+      key: 'year', title: 'YIL', width: '72px',
       render: (v: any) => (
-        <span style={{ color: theme.colors.textPrimary }}>
-          {v.model}
-        </span>
+        <span style={{ color: '#475569', fontSize: '13px', fontWeight: 500 }}>{v.year}</span>
       )
     },
     {
-      key: 'year', title: 'Yıl', width: '80px',
-      render: (v: any) => (
-        <span style={{ color: theme.colors.textSecondary }}>
-          {v.year}
-        </span>
-      )
-    },
-    {
-      key: 'status', title: 'Durum',
+      key: 'status', title: 'DURUM', width: '130px',
       render: (v: any) => {
         const activeMaintenance = v.activeMaintenanceStatuses || [];
         const hasActiveMaintenance = activeMaintenance.length > 0;
@@ -379,49 +418,33 @@ function VehiclesPage() {
               <DropdownMenuTrigger asChild>
                 <span style={{ cursor: isUpdating ? 'wait' : 'pointer', opacity: isUpdating ? 0.7 : 1, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   {hasActiveMaintenance ? activeMaintenance.map((s: string) => (
-                    <StatusBadge key={s} status={STATUS_COLORS[s] || 'default'} text={STATUS_LABELS[s] || s} size="sm" />
+                    <StatusPill key={s} status={s} />
                   )) : (
-                    <StatusBadge status={STATUS_COLORS[v.status] || 'default'} text={STATUS_LABELS[v.status] || v.status} size="sm" />
+                    <StatusPill status={v.status} />
                   )}
                   {isUpdating && <span style={{ fontSize: '12px', animation: 'spin 0.8s linear infinite', display: 'inline-block' }}>⟳</span>}
                 </span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                <div style={{ padding: '4px 12px 6px', fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 600, letterSpacing: '0.5px' }}>
-                  MANUEL DURUM
-                </div>
+                <div style={{ padding: '4px 12px 6px', fontSize: '11px', color: '#64748b', fontWeight: 600, letterSpacing: '0.04em' }}>MANUEL DURUM</div>
                 {manualStatuses.map(s => (
                   <DropdownMenuItem key={s} onClick={() => handleStatusChange(v.id, s, true)}>
-                    <span style={{
-                      width: '8px', height: '8px', borderRadius: '50%',
-                      background: s === 'BAKIMDA' ? theme.colors.warning : theme.colors.danger,
-                      display: 'inline-block',
-                    }} />
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: s === 'BAKIMDA' ? '#d97706' : '#dc2626', display: 'inline-block' }} />
                     <span style={{ fontWeight: activeMaintenance.includes(s) ? 700 : 400 }}>{STATUS_LABELS[s]}</span>
-                    {activeMaintenance.includes(s) && <span style={{ marginLeft: '6px', fontSize: theme.typography.xs, color: theme.colors.textLight }}>✓</span>}
+                    {activeMaintenance.includes(s) && <CheckCircle size={12} style={{ marginLeft: '6px', color: '#64748b' }} />}
                   </DropdownMenuItem>
                 ))}
-                <div style={{ height: '1px', background: theme.colors.border, margin: '4px 0' }} />
-                <div style={{ padding: '4px 12px 6px', fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 600, letterSpacing: '0.5px' }}>
-                  SİSTEM DURUMU (otomatik)
-                </div>
+                <div style={{ height: '1px', background: '#e2e8f0', margin: '4px 0' }} />
+                <div style={{ padding: '4px 12px 6px', fontSize: '11px', color: '#64748b', fontWeight: 600, letterSpacing: '0.04em' }}>SİSTEM DURUMU (otomatik)</div>
                 {systemStatuses.map(s => {
                   const isActive = v.status === s && !hasActiveMaintenance;
                   const canSelect = !hasActiveMaintenance && s === 'MÜSAİT';
                   return (
-                    <DropdownMenuItem
-                      key={s}
-                      disabled={isActive || !canSelect}
-                      onClick={canSelect ? () => handleStatusChange(v.id, s) : undefined}
-                    >
-                      <span style={{
-                        width: '8px', height: '8px', borderRadius: '50%',
-                        background: s === 'MÜSAİT' ? theme.colors.success : theme.colors.danger,
-                        display: 'inline-block',
-                      }} />
+                    <DropdownMenuItem key={s} disabled={isActive || !canSelect} onClick={canSelect ? () => handleStatusChange(v.id, s) : undefined}>
+                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: s === 'MÜSAİT' ? '#059669' : '#dc2626', display: 'inline-block' }} />
                       <span style={{ fontWeight: isActive ? 700 : 400 }}>{STATUS_LABELS[s]}</span>
-                      {isActive && <span style={{ marginLeft: '6px', fontSize: theme.typography.xs, color: theme.colors.textLight }}>✓</span>}
-                      {canSelect && !isActive && <span style={{ marginLeft: '6px', fontSize: theme.typography.xs, color: theme.colors.primary }}>Dön</span>}
+                      {isActive && <CheckCircle size={12} style={{ marginLeft: '6px', color: '#64748b' }} />}
+                      {canSelect && !isActive && <span style={{ marginLeft: '6px', fontSize: '11px', color: '#3b82f6' }}>Dön</span>}
                     </DropdownMenuItem>
                   );
                 })}
@@ -432,81 +455,139 @@ function VehiclesPage() {
       }
     },
     {
-      key: 'actions', title: 'İşlemler', width: '160px',
+      key: 'actions', title: 'İŞLEMLER', width: '140px',
       render: (v: any) => (
-        <ButtonGroup>
-          <Button variant="outline" size="icon" onClick={() => setShowInfoModal(v)} title="Detay">
-            <InfoIcon size={16} />
-          </Button>
-          <Button variant="outline" size="icon" onClick={() => {
-            setEditingVehicle(v);
-            setForm({
-              plate: v.plate || '', brand: v.brand || '', model: v.model || '',
-              vehicleType: v.vehicleType || 'vip', segment: v.segment || '', fuelType: v.fuelType || '', year: v.year?.toString() || '',
-              ownerName: v.ownerName || '',
-              driverName: v.driverName || '', isOzmal: v.isOzmal || '',
-              km: v.km?.toString() || '', insuranceStartDate: v.insuranceStartDate || '', vin: v.vin || ''
-            });
-            setShowForm(true);
-          }} title="Düzenle">
-            <PencilIcon size={16} />
-          </Button>
-          <Button variant="outline" size="icon" onClick={() => handleDelete(v.id)} title="Sil">
-            <Trash2Icon size={16} />
-          </Button>
-        </ButtonGroup>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            onClick={() => setShowInfoModal(v)}
+            title="Detay"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9'; e.currentTarget.style.color = '#3b82f6'; e.currentTarget.style.borderColor = '#bfdbfe'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Info size={15} />
+          </button>
+          <button
+            onClick={() => {
+              setEditingVehicle(v);
+              setForm({
+                plate: v.plate || '', brand: v.brand || '', model: v.model || '',
+                vehicleType: v.vehicleType || 'vip', segment: v.segment || '', fuelType: v.fuelType || '', year: v.year?.toString() || '',
+                ownerName: v.ownerName || '',
+                driverName: v.driverName || '', isOzmal: v.isOzmal || '',
+                km: v.km?.toString() || '', insuranceStartDate: v.insuranceStartDate || '',
+                hasCasco: v.hasCasco || '', cascoEndDate: v.cascoEndDate || '', vin: v.vin || ''
+              });
+              setShowForm(true);
+            }}
+            title="Düzenle"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9'; e.currentTarget.style.color = '#059669'; e.currentTarget.style.borderColor = '#a7f3d0'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Pencil size={15} />
+          </button>
+          <button
+            onClick={() => handleDelete(v.id)}
+            title="Sil"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.color = '#dc2626'; e.currentTarget.style.borderColor = '#fecaca'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
       )
     },
   ];
 
+  const tabs = [
+    { key: 'active' as const, label: 'Aktif Araçlar', count: activeVehicles.length },
+    { key: 'passive' as const, label: 'Pasif Araçlar', count: passiveVehicles.length },
+  ];
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.lg, animation: 'fadeIn 0.3s ease' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', animation: 'fadeIn 0.3s ease' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: theme.typography.h2, fontWeight: 700, color: theme.colors.textPrimary }}>
-            🚐 Araç Yönetimi
-          </h1>
-          <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.small, color: theme.colors.textLight }}>
-            VIP tur araçlarını görüntüleyin ve yönetin
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{
+            width: '44px', height: '44px', borderRadius: '12px',
+            background: 'linear-gradient(135deg, #1e293b, #334155)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: '#ffffff',
+          }}>
+            <Car size={22} />
+          </div>
+          <div>
+            <h1 style={{
+              margin: 0, fontSize: '22px', fontWeight: 700,
+              color: '#0f172a', letterSpacing: '-0.01em',
+            }}>
+              Araç Yönetimi
+            </h1>
+            <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#64748b' }}>
+              VIP tur araçlarını görüntüleyin ve yönetin
+            </p>
+          </div>
         </div>
-        <Button variant="primary" onClick={() => { setEditingVehicle(null); resetForm(); setShowForm(true); }}>
-          <PlusIcon size={18} /> Yeni Araç Ekle
-        </Button>
+        <button
+          onClick={() => { setEditingVehicle(null); resetForm(); setShowForm(true); }}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '8px',
+            padding: '10px 20px', borderRadius: '10px',
+            background: '#1e293b', color: '#ffffff',
+            border: 'none', fontSize: '14px', fontWeight: 600,
+            cursor: 'pointer', fontFamily: "'Inter', sans-serif",
+            transition: 'all 0.15s ease',
+            boxShadow: '0 1px 3px 0 rgba(0,0,0,0.12)',
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = '#0f172a'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = '#1e293b'; e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.12)'; }}
+        >
+          <Plus size={18} />
+          <span>Yeni Araç Ekle</span>
+        </button>
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: theme.spacing.xs, borderBottom: `1px solid ${theme.colors.border}`, paddingBottom: '0' }}>
-        {([
-          { key: 'active', label: 'Aktif Araçlar', count: activeVehicles.length },
-          { key: 'passive', label: 'Pasif Araçlar', count: passiveVehicles.length },
-        ] as const).map(tab => (
+      <div style={{ display: 'flex', gap: '4px', borderBottom: '1px solid #e2e8f0', paddingBottom: '0' }}>
+        {tabs.map(tab => (
           <button
             key={tab.key}
             onClick={() => setVehicleTab(tab.key)}
             style={{
-              padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-              border: 'none',
-              borderBottom: `2px solid ${vehicleTab === tab.key ? theme.colors.primary : 'transparent'}`,
-              background: 'transparent',
-              cursor: 'pointer',
-              fontSize: theme.typography.small,
-              fontWeight: vehicleTab === tab.key ? 600 : 400,
-              color: vehicleTab === tab.key ? theme.colors.primary : theme.colors.textSecondary,
-              transition: `all ${theme.transitions.fast}`,
-              display: 'flex',
-              alignItems: 'center',
-              gap: theme.spacing.xs,
-              marginBottom: '-1px',
+              padding: '10px 16px', border: 'none',
+              borderBottom: `2px solid ${vehicleTab === tab.key ? '#1e293b' : 'transparent'}`,
+              background: 'transparent', cursor: 'pointer',
+              fontSize: '13px', fontWeight: vehicleTab === tab.key ? 600 : 400,
+              color: vehicleTab === tab.key ? '#0f172a' : '#64748b',
+              transition: 'all 0.15s ease',
+              display: 'flex', alignItems: 'center', gap: '8px',
+              marginBottom: '-1px', fontFamily: "'Inter', sans-serif",
             }}
           >
             {tab.label}
             <span style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
               minWidth: '20px', height: '20px', borderRadius: '10px',
-              background: vehicleTab === tab.key ? theme.colors.primary : theme.colors.surface,
-              color: vehicleTab === tab.key ? '#fff' : theme.colors.textSecondary,
+              background: vehicleTab === tab.key ? '#1e293b' : '#f1f5f9',
+              color: vehicleTab === tab.key ? '#ffffff' : '#64748b',
               fontSize: '11px', fontWeight: 600, padding: '0 6px',
             }}>
               {tab.count}
@@ -538,7 +619,7 @@ function VehiclesPage() {
           </>
         }
       >
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: theme.spacing.md }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
           <Input
             label="Plaka *"
             value={form.plate}
@@ -546,18 +627,16 @@ function VehiclesPage() {
             placeholder="Örn: 34 ABC 123"
             maxLength={11}
           />
-          <div style={{ marginBottom: theme.spacing.md }}>
-            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-              Marka *
-            </label>
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>Marka *</label>
             <select
               value={form.brand}
               onChange={(e) => setForm({ ...form, brand: e.target.value, model: '' })}
               style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+                width: '100%', padding: '8px 14px',
+                border: '1px solid #e2e8f0', borderRadius: '8px',
+                fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                color: '#0f172a', backgroundColor: '#ffffff',
                 outline: 'none', boxSizing: 'border-box',
               }}
             >
@@ -565,19 +644,17 @@ function VehiclesPage() {
               {carBrandsList.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
           </div>
-          <div style={{ marginBottom: theme.spacing.md }}>
-            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-              Model *
-            </label>
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>Model *</label>
             <select
               value={form.model}
               onChange={(e) => setForm({ ...form, model: e.target.value })}
               disabled={!form.brand}
               style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+                width: '100%', padding: '8px 14px',
+                border: '1px solid #e2e8f0', borderRadius: '8px',
+                fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                color: '#0f172a', backgroundColor: '#ffffff',
                 outline: 'none', boxSizing: 'border-box',
               }}
             >
@@ -585,18 +662,16 @@ function VehiclesPage() {
               {form.brand && carBrands[form.brand]?.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
-          <div style={{ marginBottom: theme.spacing.md }}>
-            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-              Araç Tipi *
-            </label>
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>Araç Tipi *</label>
             <select
               value={form.vehicleType}
               onChange={(e) => setForm({ ...form, vehicleType: e.target.value })}
               style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+                width: '100%', padding: '8px 14px',
+                border: '1px solid #e2e8f0', borderRadius: '8px',
+                fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                color: '#0f172a', backgroundColor: '#ffffff',
                 outline: 'none', boxSizing: 'border-box',
               }}
             >
@@ -604,18 +679,16 @@ function VehiclesPage() {
               <option value="rental">Rent A Car</option>
             </select>
           </div>
-          <div style={{ marginBottom: theme.spacing.md }}>
-            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-              Segment *
-            </label>
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>Segment *</label>
             <select
               value={form.segment}
               onChange={(e) => setForm({ ...form, segment: e.target.value })}
               style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+                width: '100%', padding: '8px 14px',
+                border: '1px solid #e2e8f0', borderRadius: '8px',
+                fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                color: '#0f172a', backgroundColor: '#ffffff',
                 outline: 'none', boxSizing: 'border-box',
               }}
             >
@@ -626,25 +699,23 @@ function VehiclesPage() {
               <option value="VIP">VIP</option>
             </select>
           </div>
-          <div style={{ marginBottom: theme.spacing.md }}>
-            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-              Yakıt Tipi *
-            </label>
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>Yakıt Tipi *</label>
             <select
               value={form.fuelType}
               onChange={(e) => setForm({ ...form, fuelType: e.target.value })}
               style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+                width: '100%', padding: '8px 14px',
+                border: '1px solid #e2e8f0', borderRadius: '8px',
+                fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                color: '#0f172a', backgroundColor: '#ffffff',
                 outline: 'none', boxSizing: 'border-box',
               }}
             >
               <option value="">Seçiniz</option>
               <option value="BENZİN">Benzin</option>
               <option value="DİZEL">Dizel</option>
-              <option value="BENZİN">LPG</option>
+              <option value="LPG">LPG</option>
               <option value="HYBRID">Hibrit</option>
               <option value="ELEKTRİK">Elektrik</option>
             </select>
@@ -662,18 +733,16 @@ function VehiclesPage() {
             onChange={(e) => setForm({ ...form, km: formatKm(e.target.value) })}
             placeholder="0"
           />
-          <div style={{ marginBottom: theme.spacing.md }}>
-            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-              Özmal mı? *
-            </label>
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>Özmal mı? *</label>
             <select
               value={form.isOzmal}
               onChange={(e) => setForm({ ...form, isOzmal: e.target.value })}
               style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+                width: '100%', padding: '8px 14px',
+                border: '1px solid #e2e8f0', borderRadius: '8px',
+                fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                color: '#0f172a', backgroundColor: '#ffffff',
                 outline: 'none', boxSizing: 'border-box',
               }}
             >
@@ -682,8 +751,50 @@ function VehiclesPage() {
               <option value="no">Hayır</option>
             </select>
           </div>
+          {form.isOzmal !== 'yes' && form.isOzmal !== '' && (
+            <Input
+              label="Sahibi"
+              value={form.ownerName}
+              onChange={(e) => setForm({ ...form, ownerName: e.target.value.toUpperCase() })}
+              placeholder="Araç sahibi adı"
+            />
+          )}
+          {form.isOzmal === 'yes' && (
+            <Input
+              label="Sigorta Bitiş Tarihi"
+              type="date"
+              value={form.insuranceStartDate}
+              onChange={(e) => setForm({ ...form, insuranceStartDate: e.target.value })}
+            />
+          )}
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>Kasko var mı?</label>
+            <select
+              value={form.hasCasco}
+              onChange={(e) => setForm({ ...form, hasCasco: e.target.value })}
+              style={{
+                width: '100%', padding: '8px 14px',
+                border: '1px solid #e2e8f0', borderRadius: '8px',
+                fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                color: '#0f172a', backgroundColor: '#ffffff',
+                outline: 'none', boxSizing: 'border-box',
+              }}
+            >
+              <option value="">Seçiniz</option>
+              <option value="yes">Evet</option>
+              <option value="no">Hayır</option>
+            </select>
+          </div>
+          {form.hasCasco === 'yes' && (
+            <Input
+              label="Kasko Bitiş Tarihi"
+              type="date"
+              value={form.cascoEndDate}
+              onChange={(e) => setForm({ ...form, cascoEndDate: e.target.value })}
+            />
+          )}
         </div>
-        <div style={{ marginTop: theme.spacing.md }}>
+        <div style={{ marginTop: '16px' }}>
           <Input
             label="Şasi No (VIN)"
             value={form.vin}
@@ -698,180 +809,132 @@ function VehiclesPage() {
       <Modal
         isOpen={!!showInfoModal}
         onClose={() => setShowInfoModal(null)}
-        title={`Araç Detayları - ${showInfoModal?.plate || ''}`}
+        title={`Araç Detayları — ${showInfoModal?.plate || ''}`}
         size="lg"
       >
         {showInfoModal && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.md }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: theme.spacing.md }}>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>DURUM</p>
-                <div style={{ marginTop: theme.spacing.xs }}>
-                  <StatusBadge
-                    status={STATUS_COLORS[showInfoModal.status] || 'default'}
-                    text={STATUS_LABELS[showInfoModal.status] || showInfoModal.status}
-                  />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+              {[
+                { label: 'DURUM', value: <StatusPill status={showInfoModal.status} /> },
+                { label: 'MARKA', value: <span style={{ fontWeight: 600 }}>{showInfoModal.brand}</span> },
+                { label: 'MODEL', value: <span style={{ fontWeight: 600 }}>{showInfoModal.model}</span> },
+                { label: 'YIL', value: showInfoModal.year },
+                { label: 'SEGMENT', value: showInfoModal.segment },
+                { label: 'YAKIT', value: showInfoModal.fuelType },
+                { label: 'KM', value: `${formatKm(showInfoModal.km?.toString() || '0')} km` },
+                { label: 'ŞASİ NO (VIN)', value: <span style={{ fontFamily: "'JetBrains Mono', monospace" }}>{showInfoModal.vin || '—'}</span> },
+                { label: 'ÖZMAL', value: showInfoModal.isOzmal === 'yes' ? 'Evet' : 'Hayır' },
+                ...(showInfoModal.isOzmal === 'yes'
+                  ? []
+                  : [{ label: 'SAHİP', value: showInfoModal.ownerName || '—' }]
+                ),
+                { label: 'ŞOFÖR', value: showInfoModal.driverName || '—' },
+                { label: 'SİGORTA BİTİŞ', value: <>{formatDateDDMMYYYY(showInfoModal.insuranceStartDate || '')}{remainingDaysBadge(showInfoModal.insuranceStartDate || '')}</> },
+                { label: 'KASKO', value: showInfoModal.hasCasco === 'yes' ? 'Var' : showInfoModal.hasCasco === 'no' ? 'Yok' : '—' },
+                ...(showInfoModal.isOzmal === 'yes' && showInfoModal.hasCasco === 'yes'
+                  ? [{ label: 'KASKO BİTİŞ', value: <>{formatDateDDMMYYYY(showInfoModal.cascoEndDate || '')}{remainingDaysBadge(showInfoModal.cascoEndDate || '')}</> }]
+                  : []
+                ),
+              ].map((item, i) => (
+                <div key={i}>
+                  <p style={{ margin: 0, fontSize: '11px', color: '#64748b', fontWeight: 600, letterSpacing: '0.04em' }}>{item.label}</p>
+                  <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#0f172a' }}>{item.value}</p>
                 </div>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>MARKA</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body, fontWeight: 600 }}>
-                  {showInfoModal.brand}
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>MODEL</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body, fontWeight: 600 }}>
-                  {showInfoModal.model}
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>YIL</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body }}>
-                  {showInfoModal.year}
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>SEGMENT</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body }}>
-                  {showInfoModal.segment}
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>YAKIT</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body }}>
-                  {showInfoModal.fuelType}
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>KM</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body }}>
-                  {formatKm(showInfoModal.km?.toString() || '0')} km
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>ŞASİ NO (VIN)</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body, fontFamily: theme.typography.fontFamilyMono }}>
-                  {showInfoModal.vin || '—'}
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>ÖZMAL</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body }}>
-                  {showInfoModal.isOzmal === 'yes' ? 'Evet' : 'Hayır'}
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>SAHİP</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body }}>
-                  {showInfoModal.ownerName || '—'}
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>ŞOFÖR</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body }}>
-                  {showInfoModal.driverName || '—'}
-                </p>
-              </div>
-              <div>
-                <p style={{ margin: 0, fontSize: theme.typography.xs, color: theme.colors.textLight, fontWeight: 500 }}>SİGORTA BAŞLANGIÇ</p>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body }}>
-                  {showInfoModal.insuranceStartDate || '—'}
-                </p>
-              </div>
+              ))}
             </div>
 
-            {/* Status Note */}
             {showInfoModal.statusNote && (
               <div style={{
-                marginTop: theme.spacing.sm, padding: theme.spacing.md,
-                background: `${theme.colors.warning}10`, borderRadius: theme.borderRadius.md,
-                border: `1px solid ${theme.colors.warning}40`,
+                marginTop: '8px', padding: '14px',
+                background: '#fff7ed', borderRadius: '8px',
+                border: '1px solid #fed7aa',
               }}>
-                <strong style={{ fontSize: theme.typography.small, color: theme.colors.warning }}>
-                  ⚠ Durum Açıklaması
+                <strong style={{ fontSize: '12px', color: '#d97706', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <AlertTriangle size={14} /> Durum Açıklaması
                 </strong>
-                <p style={{ margin: `${theme.spacing.xs} 0 0`, fontSize: theme.typography.body, color: theme.colors.textPrimary, whiteSpace: 'pre-wrap' }}>
+                <p style={{ margin: '6px 0 0', fontSize: '14px', color: '#0f172a', whiteSpace: 'pre-wrap' }}>
                   {showInfoModal.statusNote}
                 </p>
               </div>
             )}
 
-            {/* Bakım & Arıza Geçmişi */}
-            <div style={{ marginTop: theme.spacing.lg }}>
-              <h4 style={{ margin: `0 0 ${theme.spacing.sm}`, fontSize: theme.typography.h4, fontWeight: 600, color: theme.colors.textPrimary }}>
-                🛠 Araç Bakım & Arıza Geçmişi
+            <div style={{ marginTop: '16px' }}>
+              <h4 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Wrench size={16} /> Araç Bakım & Arıza Geçmişi
               </h4>
               {logsLoading ? (
-                <p style={{ color: theme.colors.textLight, fontSize: theme.typography.small }}>Yükleniyor...</p>
+                <p style={{ color: '#64748b', fontSize: '13px' }}>Yükleniyor...</p>
               ) : maintenanceLogs.length === 0 ? (
-                <p style={{ color: theme.colors.textLight, fontSize: theme.typography.small, fontStyle: 'italic' }}>
+                <p style={{ color: '#94a3b8', fontSize: '13px', fontStyle: 'italic' }}>
                   Bu araca ait geçmiş kayıt bulunmamaktadır.
                 </p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.sm }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {maintenanceLogs.map((log: any) => (
                     <div key={log.id} style={{
-                      padding: theme.spacing.md,
-                      borderRadius: theme.borderRadius.md,
-                      background: theme.colors.surface,
-                      border: `1px solid ${theme.colors.border}`,
-                      borderLeft: `3px solid ${log.statusType === 'BAKIMDA' ? theme.colors.warning : theme.colors.danger}`,
+                      padding: '14px', borderRadius: '8px',
+                      background: '#f8fafc', border: '1px solid #e2e8f0',
+                      borderLeft: '3px solid',
+                      borderLeftColor: log.statusType === 'BAKIMDA' ? '#d97706' : '#dc2626',
                     }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: theme.spacing.xs }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: theme.spacing.xs, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <span style={{
-                            display: 'inline-block', padding: '2px 8px', borderRadius: '10px',
+                            display: 'inline-flex', alignItems: 'center', gap: '4px',
+                            padding: '2px 10px', borderRadius: '10px',
                             fontSize: '11px', fontWeight: 600,
-                            background: log.statusType === 'BAKIMDA' ? `${theme.colors.warning}20` : `${theme.colors.danger}20`,
-                            color: log.statusType === 'BAKIMDA' ? theme.colors.warning : theme.colors.danger,
+                            background: log.statusType === 'BAKIMDA' ? '#fff7ed' : '#fef2f2',
+                            color: log.statusType === 'BAKIMDA' ? '#d97706' : '#dc2626',
                           }}>
+                            {log.statusType === 'BAKIMDA' ? <Wrench size={11} /> : <AlertTriangle size={11} />}
                             {log.statusType === 'BAKIMDA' ? 'Bakım' : 'Arıza'}
                           </span>
                           {log.completed && (
                             <span style={{
-                              display: 'inline-block', padding: '2px 8px', borderRadius: '10px',
+                              display: 'inline-flex', alignItems: 'center', gap: '4px',
+                              padding: '2px 10px', borderRadius: '10px',
                               fontSize: '11px', fontWeight: 600,
-                              background: `${theme.colors.success}20`, color: theme.colors.success,
+                              background: '#ecfdf5', color: '#059669',
                             }}>
-                              Tamamlandı
+                              <CheckCircle size={11} /> Tamamlandı
                             </span>
                           )}
-                          {log.completedAt && (
-                            <span style={{ fontSize: theme.typography.xs, color: theme.colors.textLight }}>
-                              {new Date(log.completedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          )}
-                          {!log.completed && (
-                            <span style={{ fontSize: theme.typography.xs, color: theme.colors.textLight }}>
-                              {new Date(log.createdAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          )}
+                          <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+                            {new Date(log.completedAt || log.createdAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </span>
                         </div>
                         {!log.completed && (
                           <button
                             onClick={() => handleCompleteLog(log.id)}
                             style={{
-                              background: `${theme.colors.success}15`, border: `1px solid ${theme.colors.success}30`,
-                              borderRadius: theme.borderRadius.sm, padding: '4px 10px',
-                              cursor: 'pointer', fontSize: theme.typography.xs, fontWeight: 600,
-                              color: theme.colors.success, whiteSpace: 'nowrap',
+                              background: '#ecfdf5', border: '1px solid #a7f3d0',
+                              borderRadius: '6px', padding: '4px 12px',
+                              cursor: 'pointer', fontSize: '12px', fontWeight: 600,
+                              color: '#059669', whiteSpace: 'nowrap',
                               display: 'flex', alignItems: 'center', gap: '4px',
+                              fontFamily: "'Inter', sans-serif", transition: 'all 0.15s ease',
                             }}
+                            onMouseEnter={(e) => { e.currentTarget.style.background = '#d1fae5'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.background = '#ecfdf5'; }}
                           >
-                            ✓ Tamamla
+                            <CheckCircle size={13} /> Tamamla
                           </button>
                         )}
                       </div>
-                      <p style={{ margin: `${theme.spacing.xs} 0`, fontSize: theme.typography.small, color: theme.colors.textPrimary, whiteSpace: 'pre-wrap' }}>
+                      <p style={{ margin: '6px 0', fontSize: '13px', color: '#0f172a', whiteSpace: 'pre-wrap' }}>
                         {log.description}
                       </p>
-                      <div style={{ display: 'flex', gap: theme.spacing.md, fontSize: theme.typography.xs, color: theme.colors.textSecondary }}>
+                      <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: '#64748b' }}>
                         {log.estimatedReturnDate && (
-                          <span>📅 Dönüş: {new Date(log.estimatedReturnDate).toLocaleDateString('tr-TR')}</span>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <Calendar size={12} /> Dönüş: {new Date(log.estimatedReturnDate).toLocaleDateString('tr-TR')}
+                          </span>
                         )}
                         {log.cost && (
-                          <span>💰 Maliyet: {Number(log.cost).toLocaleString('tr-TR')} ₺</span>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <span>₺</span> Maliyet: {Number(log.cost).toLocaleString('tr-TR')} ₺
+                          </span>
                         )}
                       </div>
                     </div>
@@ -896,10 +959,10 @@ function VehiclesPage() {
           </>
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.md }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-              Açıklama / Not <span style={{ color: theme.colors.danger }}>*</span>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>
+              Açıklama / Not <span style={{ color: '#dc2626' }}>*</span>
             </label>
             <textarea
               value={statusNoteModal.description}
@@ -910,48 +973,42 @@ function VehiclesPage() {
               }
               rows={3}
               style={{
-                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+                width: '100%', padding: '8px 14px',
+                border: '1px solid #e2e8f0', borderRadius: '8px',
+                fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                color: '#0f172a', backgroundColor: '#ffffff',
                 outline: 'none', boxSizing: 'border-box', resize: 'vertical',
                 lineHeight: 1.6
               }}
             />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: theme.spacing.md }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-                Tahmini Dönüş Tarihi
-              </label>
+              <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>Tahmini Dönüş Tarihi</label>
               <input
                 type="date"
                 value={statusNoteModal.estimatedReturnDate}
                 onChange={(e) => setStatusNoteModal({ ...statusNoteModal, estimatedReturnDate: e.target.value })}
                 style={{
-                  width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`, boxSizing: 'border-box',
-                  border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                  fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                  color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
-                  outline: 'none',
+                  width: '100%', padding: '8px 14px', boxSizing: 'border-box',
+                  border: '1px solid #e2e8f0', borderRadius: '8px',
+                  fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                  color: '#0f172a', backgroundColor: '#ffffff', outline: 'none',
                 }}
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
-                Tahmini Maliyet (₺)
-              </label>
+              <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', fontWeight: 500, color: '#475569' }}>Tahmini Maliyet (₺)</label>
               <input
                 type="text"
                 value={statusNoteModal.cost}
-                onChange={(e) => setStatusNoteModal({ ...statusNoteModal, cost: e.target.value.replace(/\D/g, '') })}
+                onChange={(e) => setStatusNoteModal({ ...statusNoteModal, cost: formatNumberInput(e.target.value) })}
                 placeholder="0"
                 style={{
-                  width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`, boxSizing: 'border-box',
-                  border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
-                  fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
-                  color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
-                  outline: 'none',
+                  width: '100%', padding: '8px 14px', boxSizing: 'border-box',
+                  border: '1px solid #e2e8f0', borderRadius: '8px',
+                  fontSize: '14px', fontFamily: "'Inter', sans-serif",
+                  color: '#0f172a', backgroundColor: '#ffffff', outline: 'none',
                 }}
               />
             </div>
@@ -971,7 +1028,7 @@ function VehiclesPage() {
           </>
         }
       >
-        <p style={{ margin: 0, fontSize: theme.typography.body, color: theme.colors.textSecondary }}>
+        <p style={{ margin: 0, fontSize: '14px', color: '#475569' }}>
           Bu aracı silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.
         </p>
       </Modal>

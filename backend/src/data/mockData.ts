@@ -1,5 +1,7 @@
 import { Vehicle, Driver, Rental, Trip, HotelReservation, InternationalTour, MasterGuest, TourParticipant, User, VehicleMaintenanceLog } from '../types';
-import { loadFromFile, saveToFile } from './storage';
+import { loadFromFile, saveToFile, initCounters, reseedCounter } from './storage';
+
+initCounters();
 
 const DB_KEY_TOURS = 'tours';
 const DB_KEY_VEHICLES = 'vehicles';

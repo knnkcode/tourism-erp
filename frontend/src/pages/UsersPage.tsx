@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import api from '../services/api';
 import { theme } from '../theme';
 import Button from '../components/ui/Button';
@@ -201,10 +202,36 @@ function UsersPage() {
     {
       key: 'actions', title: 'İşlemler', width: '120px',
       render: (u: any) => (
-        <div style={{ display: 'flex', gap: theme.spacing.sm }}>
-          <Button variant="ghost" size="sm" onClick={() => handleEditOpen(u)}>✏️</Button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            onClick={() => handleEditOpen(u)}
+            title="Düzenle"
+            style={{
+              width: '32px', height: '32px', borderRadius: '6px',
+              border: '1px solid #e2e8f0', background: '#ffffff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#f1f5f9'; e.currentTarget.style.color = '#059669'; e.currentTarget.style.borderColor = '#a7f3d0'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <Pencil size={15} />
+          </button>
           {currentUser?.id !== u.id && (
-            <Button variant="ghost" size="sm" onClick={() => handleDelete(u.id)}>🗑️</Button>
+            <button
+              onClick={() => handleDelete(u.id)}
+              title="Sil"
+              style={{
+                width: '32px', height: '32px', borderRadius: '6px',
+                border: '1px solid #e2e8f0', background: '#ffffff',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                color: '#64748b', cursor: 'pointer', transition: 'all 0.15s ease',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.color = '#dc2626'; e.currentTarget.style.borderColor = '#fecaca'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+            >
+              <Trash2 size={15} />
+            </button>
           )}
         </div>
       ),

@@ -2,8 +2,7 @@ import { Request, Response } from 'express';
 import { mockMaintenanceLogs, mockVehicles, saveMaintenanceLogs, saveVehicles } from '../data/mockData';
 import type { VehicleMaintenanceLog, Vehicle } from '../types';
 import { logActivity } from '../data/activityLog';
-
-let nextId = mockMaintenanceLogs.length > 0 ? Math.max(...mockMaintenanceLogs.map((r: VehicleMaintenanceLog) => r.id)) + 1 : 1;
+import { getNextId, reseedCounter } from '../data/storage';
 
 function getActiveStatuses(vehicleId: number): string[] {
   const active = mockMaintenanceLogs.filter((l: VehicleMaintenanceLog) =>
@@ -58,8 +57,9 @@ export const addLog = (req: Request, res: Response): void => {
       res.status(400).json({ success: false, message: 'vehicleId, statusType ve description zorunludur' });
       return;
     }
+    reseedCounter('maintenanceLogId', Math.max(...mockMaintenanceLogs.map((r: any) => r.id), 0));
     const newLog: VehicleMaintenanceLog = {
-      id: nextId++,
+      id: getNextId('maintenanceLogId'),
       vehicleId: parseInt(vehicleId),
       statusType,
       description,

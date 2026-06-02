@@ -3,13 +3,12 @@ import { mockRentals, mockVehicles, mockGuests, mockTours, saveRentals, saveVehi
 import type { Rental, MasterGuest } from '../types';
 import type { Tour } from '../data/mockData';
 import { logActivity } from '../data/activityLog';
+import { getNextId, reseedCounter } from '../data/storage';
 
 function datesOverlap(startA: string, endA: string, startB: string, endB: string): boolean {
   if (!startA || !endA || !startB || !endB) return false;
   return startA <= endB && endA >= startB;
 }
-
-let nextId = mockRentals.length > 0 ? Math.max(...mockRentals.map((r: Rental) => r.id)) + 1 : 1;
 
 export const getAllRentals = (req: Request, res: Response): void => {
   try {
@@ -90,8 +89,9 @@ export const addRental = (req: Request, res: Response): void => {
     }
 
     const { country } = req.body;
+    reseedCounter('rentalId', Math.max(...mockRentals.map((r: any) => r.id), 0));
     const newRental: Rental = {
-      id: nextId++,
+      id: getNextId('rentalId'),
       referenceNo: `KİRALAMA-${String(mockRentals.length + 1).padStart(4, '0')}`,
       customerName: req.body.customerName || '',
       idNumber: idNumber || '',
@@ -113,6 +113,21 @@ export const addRental = (req: Request, res: Response): void => {
       status: req.body.status || 'BEKLEMEDE',
       notes: req.body.notes || ''
     };
+
+    // Check customer overlap with existing active rentals
+    const overlappingRental = mockRentals.find((r: Rental) =>
+      r.status === 'AKTİF' &&
+      r.customerName.toUpperCase() === newRental.customerName.toUpperCase() &&
+      (newRental.idNumber ? r.idNumber === newRental.idNumber : false) &&
+      datesOverlap(r.startDate, r.endDate, newRental.startDate, newRental.endDate)
+    );
+    if (overlappingRental) {
+      res.status(409).json({
+        success: false,
+        message: `Bu müşterinin ${overlappingRental.startDate} - ${overlappingRental.endDate} tarihlerinde "${overlappingRental.referenceNo}" referanslı aktif bir kiralama kaydı bulunuyor. Aynı müşteriye aynı günlerde birden fazla araç kiralanamaz!`
+      });
+      return;
+    }
 
     mockRentals.push(newRental);
     saveRentals();
@@ -230,6 +245,25 @@ export const updateRental = (req: Request, res: Response): void => {
           });
           return;
         }
+      }
+    }
+
+    // Check customer overlap with other active rentals on update
+    const newStatus = req.body.status || mockRentals[index].status;
+    if (newCustomerName && newIdNumber && (newStatus === 'AKTİF' || newStatus === 'BEKLEMEDE')) {
+      const overlappingRental = mockRentals.find((r: Rental) =>
+        r.id !== id &&
+        r.status === 'AKTİF' &&
+        r.customerName.toUpperCase() === newCustomerName.toUpperCase() &&
+        r.idNumber === newIdNumber &&
+        datesOverlap(r.startDate, r.endDate, newStartDate, newEndDate)
+      );
+      if (overlappingRental) {
+        res.status(409).json({
+          success: false,
+          message: `Bu müşterinin ${overlappingRental.startDate} - ${overlappingRental.endDate} tarihlerinde "${overlappingRental.referenceNo}" referanslı aktif bir kiralama kaydı bulunuyor. Aynı müşteriye aynı günlerde birden fazla araç kiralanamaz!`
+        });
+        return;
       }
     }
 
@@ -430,6 +464,81 @@ export const getRentalStatistics = (req: Request, res: Response): void => {
     res.status(500).json({
       success: false,
       message: 'İstatistikler hesaplanırken hata oluştu',
+      error: error instanceof Error ? error.message : 'Bilinmeyen hata'
+    });
+  }
+};
+
+export const changeRentalVehicle = (req: Request, res: Response): void => {
+  try {
+    const id = parseInt(req.params.id as string);
+    const index = mockRentals.findIndex((r: Rental) => r.id === id);
+
+    if (index === -1) {
+      res.status(404).json({ success: false, message: 'Kiralama bulunamadı' });
+      return;
+    }
+
+    const rental = mockRentals[index];
+    if (rental.status !== 'AKTİF') {
+      res.status(400).json({ success: false, message: 'Sadece aktif kiralamalarda araç değişikliği yapılabilir!' });
+      return;
+    }
+
+    const { newVehicleId, reason, reasonNote } = req.body;
+    if (!newVehicleId) {
+      res.status(400).json({ success: false, message: 'Yeni araç seçilmelidir!' });
+      return;
+    }
+
+    const oldVehicle = mockVehicles.find((v: any) => v.id === rental.vehicleId);
+    const newVehicle = mockVehicles.find((v: any) => v.id === Number(newVehicleId));
+    if (!newVehicle) {
+      res.status(404).json({ success: false, message: 'Yeni araç bulunamadı!' });
+      return;
+    }
+    if (newVehicle.status !== 'MÜSAİT') {
+      res.status(400).json({ success: false, message: 'Seçilen araç şu an müsait değil!' });
+      return;
+    }
+
+    // Release old vehicle
+    if (oldVehicle) {
+      if (reason === 'ariza' || reason === 'kaza') {
+        oldVehicle.status = 'BAKIMDA';
+      } else {
+        oldVehicle.status = 'MÜSAİT';
+      }
+    }
+
+    // Assign new vehicle
+    newVehicle.status = 'KİRALI';
+    saveVehicles();
+
+    // Update rental
+    const oldPlate = rental.vehiclePlate;
+    const oldInfo = rental.vehicleInfo;
+    rental.vehicleId = newVehicle.id;
+    rental.vehiclePlate = newVehicle.plate;
+    rental.vehicleInfo = `${newVehicle.brand || ''} ${newVehicle.model || ''}`.trim();
+    saveRentals();
+
+    logActivity(req, 'update', 'rental', id,
+      `${(req as any).user?.name || 'Bilinmeyen'} tarafından araç değişikliği: ${oldPlate} → ${newVehicle.plate} (sebep: ${reason === 'kaza' ? 'Kaza' : reason === 'ariza' ? 'Arıza' : 'Memnuniyetsizlik'})`,
+      {
+        changes: {
+          vehicle: { from: oldPlate, to: newVehicle.plate },
+          reason,
+          reasonNote: reasonNote || ''
+        }
+      }
+    );
+
+    res.json({ success: true, data: rental, message: `Araç ${oldPlate} → ${newVehicle.plate} olarak değiştirildi.` });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Araç değişikliği sırasında hata oluştu',
       error: error instanceof Error ? error.message : 'Bilinmeyen hata'
     });
   }
