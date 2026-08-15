@@ -11,6 +11,7 @@ import StatusBadge from '../components/ui/StatusBadge';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { toast } from 'sonner';
 import { formatNumberInput } from '../utils/format';
+import { useAuth } from '../context/AuthContext';
 
 function formatDateTR(dateStr: string): string {
   if (!dateStr) return '-';
@@ -26,6 +27,7 @@ function formatTRY(value: number): string {
 }
 
 function InternationalToursPage() {
+  const { hasRole } = useAuth();
   const [tours, setTours] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -126,21 +128,21 @@ function InternationalToursPage() {
     },
     {
       key: 'revenue', title: 'Satış',
-      render: (t: any) => <span style={{ fontWeight: 600, color: theme.colors.success }}>₺{formatTRY(Number(t?.salePrice || 0))}</span>
+      render: (t: any) => <span style={{ fontWeight: 600, color: theme.colors.success }}>${formatTRY(Number(t?.salePrice || 0))}</span>
     },
     {
       key: 'cost', title: 'Maliyet',
-      render: (t: any) => <span style={{ fontWeight: 600, color: theme.colors.danger }}>₺{formatTRY(Number(t?.supplyCost || 0))}</span>
+      render: (t: any) => <span style={{ fontWeight: 600, color: theme.colors.danger }}>${formatTRY(Number(t?.supplyCost || 0))}</span>
     },
     {
       key: 'commission', title: 'Komisyon',
-      render: (t: any) => <span style={{ fontWeight: 600, color: theme.colors.warning }}>₺{formatTRY(Number(t?.commissionFixed || 0))}</span>
+      render: (t: any) => <span style={{ fontWeight: 600, color: theme.colors.warning }}>${formatTRY(Number(t?.commissionFixed || 0))}</span>
     },
     {
       key: 'profit', title: 'Kar',
       render: (t: any) => {
         const profit = (Number(t?.salePrice || 0) - Number(t?.supplyCost || 0) - Number(t?.commissionFixed || 0));
-        return <span style={{ fontWeight: 700, color: profit >= 0 ? theme.colors.success : theme.colors.danger }}>₺{formatTRY(profit)}</span>;
+        return <span style={{ fontWeight: 700, color: profit >= 0 ? theme.colors.success : theme.colors.danger }}>${formatTRY(profit)}</span>;
       }
     },
     {
@@ -157,6 +159,8 @@ function InternationalToursPage() {
       key: 'actions', title: 'İşlemler', width: '140px',
       render: (t: any) => (
         <div style={{ display: 'flex', gap: '8px' }}>
+          {hasRole('SUPER_ADMIN') && (
+            <>
           <button
             onClick={() => handleEdit(t)}
             title="Düzenle"
@@ -185,6 +189,8 @@ function InternationalToursPage() {
           >
             <Trash2 size={15} />
           </button>
+          </>
+          )}
         </div>
       )
     },
@@ -246,20 +252,40 @@ function InternationalToursPage() {
             onChange={(e) => setForm({...form, endDate: e.target.value})}
           />
           <Input
-            label="Satış Fiyatı"
+            label="Satış Fiyatı ($)"
             value={form.salePrice}
             onChange={(e) => setForm({...form, salePrice: formatNumberInput(e.target.value)})}
           />
           <Input
-            label="Maliyet"
+            label="Maliyet ($)"
             value={form.supplyCost}
             onChange={(e) => setForm({...form, supplyCost: formatNumberInput(e.target.value)})}
           />
           <Input
-            label="Komisyon"
+            label="Komisyon ($)"
             value={form.commissionFixed}
             onChange={(e) => setForm({...form, commissionFixed: formatNumberInput(e.target.value)})}
           />
+          <div style={{ marginBottom: theme.spacing.md }}>
+            <label style={{ display: 'block', marginBottom: theme.spacing.xs, fontSize: theme.typography.small, fontWeight: 500, color: theme.colors.textSecondary }}>
+              Durum
+            </label>
+            <select
+              value={form.status}
+              onChange={(e) => setForm({...form, status: e.target.value})}
+              style={{
+                width: '100%', padding: `${theme.spacing.sm} ${theme.spacing.md}`,
+                border: `1px solid ${theme.colors.border}`, borderRadius: theme.borderRadius.md,
+                fontSize: theme.typography.body, fontFamily: theme.typography.fontFamily,
+                color: theme.colors.textPrimary, backgroundColor: theme.colors.cardBackground,
+                outline: 'none', boxSizing: 'border-box',
+              }}
+            >
+              <option value="BEKLEMEDE">Beklemede</option>
+              <option value="ONAYLI">Onaylı</option>
+              <option value="İPTAL">İptal</option>
+            </select>
+          </div>
         </div>
       </Modal>
 

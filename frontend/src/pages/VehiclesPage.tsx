@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { toast } from 'sonner';
 import { Vehicle } from '../types';
 import { formatNumberInput } from '../utils/format';
+import { useAuth } from '../context/AuthContext';
 
 function formatDateDDMMYYYY(dateStr: string): string {
   if (!dateStr) return '—';
@@ -161,6 +162,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function VehiclesPage() {
+  const { hasRole } = useAuth();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [vehicleTab, setVehicleTab] = useState<'active' | 'passive'>('active');
@@ -414,6 +416,7 @@ function VehiclesPage() {
         const isUpdating = statusUpdating === v.id;
         return (
           <div style={{ position: 'relative', display: 'inline-block' }}>
+            {hasRole('SUPER_ADMIN') ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <span style={{ cursor: isUpdating ? 'wait' : 'pointer', opacity: isUpdating ? 0.7 : 1, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -450,6 +453,15 @@ function VehiclesPage() {
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
+            ) : (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                {hasActiveMaintenance ? activeMaintenance.map((s: string) => (
+                  <StatusPill key={s} status={s} />
+                )) : (
+                  <StatusPill status={v.status} />
+                )}
+              </span>
+            )}
           </div>
         );
       }
@@ -472,6 +484,8 @@ function VehiclesPage() {
           >
             <Info size={15} />
           </button>
+          {hasRole('SUPER_ADMIN') && (
+            <>
           <button
             onClick={() => {
               setEditingVehicle(v);
@@ -511,6 +525,8 @@ function VehiclesPage() {
           >
             <Trash2 size={15} />
           </button>
+          </>
+          )}
         </div>
       )
     },

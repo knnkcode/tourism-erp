@@ -11,6 +11,7 @@ import Table, { Column } from '../components/ui/Table';
 import Card from '../components/ui/Card';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { toast } from 'sonner';
+import { useAuth } from '../context/AuthContext';
 import { MasterGuest } from '../types';
 import { countries } from '../constants/countries';
 
@@ -49,6 +50,7 @@ const sourceColors: Record<string, string> = {
 };
 
 function GuestsPage() {
+  const { hasRole } = useAuth();
   const [guests, setGuests] = useState<MasterGuest[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -250,6 +252,8 @@ function GuestsPage() {
       key: 'actions', title: 'İşlemler', width: '100px',
       render: (g: any) => (
         <div style={{ display: 'flex', gap: '8px' }}>
+          {hasRole('SUPER_ADMIN') && (
+            <>
           <button
             onClick={() => {
               setEditingGuest(g);
@@ -282,6 +286,8 @@ function GuestsPage() {
           >
             <Trash2 size={15} />
           </button>
+          </>
+          )}
         </div>
       )
     }

@@ -11,6 +11,7 @@ import StatusBadge from '../components/ui/StatusBadge';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { toast } from 'sonner';
 import { formatNumberInput } from '../utils/format';
+import { useAuth } from '../context/AuthContext';
 
 function formatDateTR(dateStr: string): string {
   if (!dateStr) return '-';
@@ -26,6 +27,7 @@ function formatTRY(value: number): string {
 }
 
 function HotelsPage() {
+  const { hasRole } = useAuth();
   const [reservations, setReservations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -168,6 +170,8 @@ function HotelsPage() {
       key: 'actions', title: 'İşlemler', width: '140px',
       render: (h: any) => (
         <div style={{ display: 'flex', gap: '8px' }}>
+          {hasRole('SUPER_ADMIN') && (
+            <>
           <button
             onClick={() => handleEdit(h)}
             title="Düzenle"
@@ -196,6 +200,8 @@ function HotelsPage() {
           >
             <Trash2 size={15} />
           </button>
+          </>
+          )}
         </div>
       )
     },

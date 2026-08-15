@@ -9,6 +9,7 @@ import Table, { Column } from '../components/ui/Table';
 import Card from '../components/ui/Card';
 import { toast } from 'sonner';
 import { TourProgram } from '../types';
+import { useAuth } from '../context/AuthContext';
 
 const tourTypeLabels: Record<string, string> = {
   'gunluk': 'Günlük',
@@ -35,6 +36,7 @@ function formatPriceInput(value: string): string {
 }
 
 function TourProgramsPage() {
+  const { hasRole } = useAuth();
   const [programs, setPrograms] = useState<TourProgram[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -124,11 +126,11 @@ function TourProgramsPage() {
     },
     {
       key: 'salePrice', title: 'Satış Fiyatı',
-      render: (p: any) => <span style={{ fontWeight: 600, color: theme.colors.success }}>{formatPrice(p.defaultSalePrice)} ₺</span>
+      render: (p: any) => <span style={{ fontWeight: 600, color: theme.colors.success }}>{formatPrice(p.defaultSalePrice)} $</span>
     },
     {
       key: 'cost', title: 'Maliyet',
-      render: (p: any) => <span style={{ fontWeight: 600, color: theme.colors.danger }}>{formatPrice(p.defaultCost)} ₺</span>
+      render: (p: any) => <span style={{ fontWeight: 600, color: theme.colors.danger }}>{formatPrice(p.defaultCost)} $</span>
     },
     {
       key: 'createdAt', title: 'Oluşturulma',
@@ -138,13 +140,15 @@ function TourProgramsPage() {
       key: 'actions', title: 'İşlemler', width: '120px',
       render: (p: any) => (
         <div style={{ display: 'flex', gap: '8px' }}>
+          {hasRole('SUPER_ADMIN') && (
+            <>
           <button
             onClick={() => {
               setEditing(p);
               setForm({
                 name: p.name, type: p.type,
-                defaultSalePrice: p.defaultSalePrice.toString(),
-                defaultCost: p.defaultCost.toString(),
+                defaultSalePrice: formatPriceInput(p.defaultSalePrice.toString()),
+                defaultCost: formatPriceInput(p.defaultCost.toString()),
                 description: p.description || ''
               });
               setShowForm(true);
@@ -175,6 +179,8 @@ function TourProgramsPage() {
           >
             <Trash2 size={15} />
           </button>
+          </>
+          )}
         </div>
       )
     }
@@ -240,13 +246,13 @@ function TourProgramsPage() {
             </select>
           </div>
           <Input
-            label="Varsayılan Satış Fiyatı (₺)"
+            label="Varsayılan Satış Fiyatı ($)"
             value={form.defaultSalePrice}
             onChange={(e) => setForm({ ...form, defaultSalePrice: formatPriceInput(e.target.value) })}
             placeholder="0"
           />
           <Input
-            label="Tahmini Maliyet (₺)"
+            label="Tahmini Maliyet ($)"
             value={form.defaultCost}
             onChange={(e) => setForm({ ...form, defaultCost: formatPriceInput(e.target.value) })}
             placeholder="0"

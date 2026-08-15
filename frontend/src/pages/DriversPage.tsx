@@ -9,6 +9,7 @@ import Card from '../components/ui/Card';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { toast } from 'sonner';
 import { Driver } from '../types';
+import { useAuth } from '../context/AuthContext';
 
 function formatPhone(value: string): string {
   const digits = value.replace(/\D/g, '');
@@ -19,6 +20,7 @@ function formatPhone(value: string): string {
 }
 
 function DriversPage() {
+  const { hasRole } = useAuth();
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -163,6 +165,8 @@ function DriversPage() {
       key: 'actions', title: 'İşlemler', width: '140px',
       render: (d: any) => (
         <div style={{ display: 'flex', gap: '8px' }}>
+          {hasRole('SUPER_ADMIN') && (
+            <>
           <button
             onClick={() => setEditingDriver(d)}
             title="Düzenle"
@@ -191,6 +195,8 @@ function DriversPage() {
           >
             <Trash2 size={15} />
           </button>
+          </>
+          )}
         </div>
       )
     },

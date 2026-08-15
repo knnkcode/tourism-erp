@@ -15,6 +15,7 @@ import { Info, Pencil, Trash2, Plus, AlertTriangle, Wrench, CheckCircle, Calenda
 import { toast } from 'sonner';
 import { countries } from '../constants/countries';
 import { formatNumberInput } from '../utils/format';
+import { useAuth } from '../context/AuthContext';
 
 const STATUS_LABELS: Record<string, string> = {
   'MÜSAİT': 'Müsait',
@@ -166,6 +167,7 @@ function isValidEmail(value: string): boolean {
 }
 
 function RentalsPage() {
+  const { hasRole } = useAuth();
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<'vehicles' | 'rentals' | 'all'>(
     location.pathname === '/rentals/active' ? 'rentals' : 'vehicles'
@@ -694,6 +696,7 @@ function RentalsPage() {
         const isUpdating = statusUpdating === v.id;
         return (
           <div style={{ position: 'relative', display: 'inline-block' }}>
+            {hasRole('SUPER_ADMIN') ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <span style={{ cursor: isUpdating ? 'wait' : 'pointer', opacity: isUpdating ? 0.7 : 1, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -730,6 +733,15 @@ function RentalsPage() {
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
+            ) : (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                {hasActiveMaintenance ? activeMaintenance.map((s: string) => (
+                  <StatusPill key={s} status={s} />
+                )) : (
+                  <StatusPill status={v.status} />
+                )}
+              </span>
+            )}
           </div>
         );
       }
@@ -752,6 +764,8 @@ function RentalsPage() {
           >
             <Info size={15} />
           </button>
+          {hasRole('SUPER_ADMIN') && (
+            <>
           <button
             onClick={() => { setEditingVehicle({ ...v }); setShowEditVehicleForm(true); }}
             title="Düzenle"
@@ -780,6 +794,8 @@ function RentalsPage() {
           >
             <Trash2 size={15} />
           </button>
+          </>
+          )}
           {v.status === 'MÜSAİT' && (!v.activeMaintenanceStatuses || v.activeMaintenanceStatuses.length === 0) && (
             <button
               onClick={() => { setForm({ ...form, vehicleId: v.id.toString(), status: 'AKTİF' }); setShowForm(true); }}
@@ -863,7 +879,7 @@ function RentalsPage() {
     { key: 'actions', title: 'İşlemler', width: '200px',
       render: (r: any) => (
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {r.status === 'AKTİF' ? (
+          {hasRole('SUPER_ADMIN') && (r.status === 'AKTİF' ? (
             <>
               <Button variant="outline" size="sm" onClick={() => handleComplete(r.id)}>Kapat</Button>
               <button
@@ -905,7 +921,7 @@ function RentalsPage() {
             >
               <Trash2 size={15} />
             </button>
-          ) : null}
+) : null)}
         </div>
       )
     },
